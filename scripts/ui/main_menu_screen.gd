@@ -12,6 +12,8 @@ extends UIBase
 ## With a save, a ring fills clockwise and the black hole forms while START is held: around the cursor for a mouse
 ## hold (following it), on START's center for a key or pad hold. Both hide, empty, on release; the ring also once the
 ## swallow starts. Closing the menu mid-swallow erases nothing and clears the black hole.
+## `preview_restart` (the title debug panel) plays the same hold on START, with or without a save, and erases nothing;
+## a real press of START takes over from its hold.
 ## The hint above START shows only with a save, pale until START is hovered or focused.
 ## While open the hint follows the language in that language's formal font (LocaleFont), not the pixel font.
 ## Each open starts closed: only the red band covers, the slabs are green where it does not, and the words are hidden.
@@ -74,6 +76,8 @@ var _restart := Restart.NONE
 var _swallow := 0.0
 var _fade := 0.0
 ## Each word's focus mode, kept while the restart takes the focus away.
+## The current hold, swallow and fade are the debug preview: no held seconds are written and no save is erased.
+var _previewing := false
 var _word_focus := {}
 var _start_hovered := false
 var _start_focused := false
@@ -120,6 +124,19 @@ func open_menu() -> void:
 	_sync_process()
 
 
+## Plays the restart on START from an empty hold to the fade, without erasing the save; ignored while one plays.
+func preview_restart() -> void:
+	if _holding or _restart != Restart.NONE:
+		return
+	_previewing = true
+	_held_by_mouse = false
+	_hold_fired = false
+	_holding = true
+	_held_seconds = 0.0
+	_sync_process()
+	_paint_hold()
+
+
 ## How far the menu is open, 0 closed to 1 open.
 func reveal_progress() -> float:
 	return _reveal
@@ -156,8 +173,9 @@ func _process(delta: float) -> void:
 	if not _holding:
 		return
 	_held_seconds += delta
-	_write_held(_held_seconds)
-	if _saved and not _hold_fired and _held_seconds >= HOLD_SECONDS:
+	if not _previewing:
+		_write_held(_held_seconds)
+	if (_saved or _previewing) and not _hold_fired and _held_seconds >= HOLD_SECONDS:
 		_start_swallow()
 		return
 	_paint_hold()
@@ -206,6 +224,7 @@ func _on_start_input(event: InputEvent) -> void:
 
 
 func _on_start_down() -> void:
+	_previewing = false
 	_hold_fired = false
 	_holding = true
 	_held_seconds = 0.0
@@ -249,7 +268,8 @@ func _advance_swallow(delta: float) -> void:
 		_restart = Restart.EMERGING
 		_fade = 1.0
 		_close_menu()
-		GameEventBus.raise(UiIntentsScript.SAVE_ERASE_REQUESTED)
+		if not _previewing:
+			GameEventBus.raise(UiIntentsScript.SAVE_ERASE_REQUESTED)
 	_sync_process()
 	_paint_black_hole()
 
@@ -264,6 +284,10 @@ func _advance_emerge(delta: float) -> void:
 
 func _clear_black_hole() -> void:
 	_restart = Restart.NONE
+	# A preview has no release to clear its spent hold.
+	if _previewing:
+		_hold_fired = false
+	_previewing = false
 	_swallow = 0.0
 	_fade = 0.0
 	_give_word_focus()
@@ -345,7 +369,7 @@ func _paint_black_hole() -> void:
 
 
 func _forming() -> bool:
-	return _holding and _saved and not _hold_fired
+	return _holding and (_saved or _previewing) and not _hold_fired
 
 
 ## The cursor for a mouse hold, START's center for a key or pad hold.

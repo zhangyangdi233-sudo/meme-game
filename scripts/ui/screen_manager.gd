@@ -50,6 +50,11 @@ func close() -> void:
 	_keep(screen)
 
 
+## The screen while it exists, shown or kept hidden; null before the first open.
+func screen() -> Control:
+	return _live()
+
+
 func retain() -> void:
 	var screen := _live()
 	if screen == null:

@@ -5,7 +5,8 @@ extends PaletteSceneRoot
 ## with one, two or three buttons, and the log names the button that was pressed.
 ## The save simulation overrides only the has_save model, so START can be checked with and without a save;
 ## it never writes the save file. It shows the actual save beside it.
-## It also shows, live, how many seconds START has been held (the start_hold_seconds model).
+## It also shows, live, how many seconds START has been held (the start_hold_seconds model),
+## and previews the restart black hole (#107) on the title without erasing the save.
 
 const ServiceKeysScript = preload("res://scripts/service_keys.gd")
 const ServiceRegistryScript = preload("res://framework/service_registry.gd")
@@ -15,6 +16,7 @@ const PropertyKeysScript = preload("res://scripts/property_keys.gd")
 const GameModelsScript = preload("res://scripts/game/game_models.gd")
 const SaveSlotScript = preload("res://scripts/game/save_slot.gd")
 const PropertyWatchScript = preload("res://scripts/game/property_watch.gd")
+const UiIntentsScript = preload("res://scripts/ui_intents.gd")
 const SAMPLE_BUTTON_TEXTS := ["确定", "取消", "稍后"]
 const SAVE_FOLLOW := "follow"
 const SAVE_SIMULATED := "simulated"
@@ -48,6 +50,9 @@ func _ready() -> void:
 		var choice := _save_button(mode)
 		if choice != null:
 			choice.pressed.connect(_simulate_save.bind(mode))
+	var preview := get_node_or_null("%DialogDebugRestartPreviewButton") as BaseButton
+	if preview != null:
+		preview.pressed.connect(_preview_restart)
 	_show_save_choice(SAVE_FOLLOW)
 	_watch.start()
 	var theme := GameUiThemeScript.bound()
@@ -74,6 +79,10 @@ func _open_sample(count: int) -> void:
 	if count > 1:
 		spec[DialogScreenScript.KEY_CANCEL_INDEX] = count - 1
 	dialog.open(spec)
+
+
+func _preview_restart() -> void:
+	GameEventBus.raise(UiIntentsScript.RESTART_PREVIEW_REQUESTED)
 
 
 func _report(count: int, pressed: int) -> void:

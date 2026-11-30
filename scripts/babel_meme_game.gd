@@ -675,6 +675,13 @@ func _save_slot() -> SaveSlotScript:
 	return SaveSlotScript.new(_save_path, SAVE_FILE_VERSION)
 
 
+## The title debug panel's preview of the restart: the same black hole, and the save stays.
+func _preview_title_restart() -> void:
+	var menu := _screen_manager.screen() as MainMenuScreen if _screen_manager != null and is_instance_valid(_screen_manager) else null
+	if menu != null and menu.is_visible_in_tree():
+		menu.preview_restart()
+
+
 ## The title's full START hold (#107): the run is gone, the title stays and learns it.
 func _erase_save() -> void:
 	_save_slot().erase()
@@ -2038,6 +2045,8 @@ func _on_ui_intent(intent_name: String, payload: Dictionary) -> void:
 			_continue_or_new_game.call_deferred()
 		UiIntentsScript.SAVE_ERASE_REQUESTED:
 			_erase_save()
+		UiIntentsScript.RESTART_PREVIEW_REQUESTED:
+			_preview_title_restart()
 		UiIntentsScript.EXIT_GAME:
 			_request_quit_game()
 		UiIntentsScript.LANGUAGE_PICKER:

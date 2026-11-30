@@ -65,6 +65,8 @@ func _run_hold() -> void:
 	await _test_no_word_answers_while_the_menu_is_swallowed()
 	await _test_closing_the_menu_mid_swallow_keeps_the_save()
 	await _test_the_swallow_takes_the_focus_and_stops_the_count()
+	await _test_the_preview_plays_the_restart_without_erasing()
+	await _test_a_press_during_the_preview_forming_takes_over()
 	await _test_the_black_hole_forms_with_the_ring()
 	await _test_releasing_early_hides_the_black_hole()
 	await _test_without_a_save_no_black_hole_forms()
@@ -226,6 +228,46 @@ func _test_the_swallow_takes_the_focus_and_stops_the_count() -> void:
 	_assert_eq(screen.get_viewport().gui_get_focus_owner(), null, "the faded-in menu has nothing focused, as when first opened")
 	start.grab_focus()
 	_assert_true(start.has_focus(), "once the black is gone the words take the focus again")
+	_dispose_all(mounted)
+
+
+func _test_the_preview_plays_the_restart_without_erasing() -> void:
+	for saved in [true, false]:
+		var mounted := await _mount_with_dialog(saved)
+		var heard := _listen(mounted)
+		var screen := mounted["screen"] as MainMenuScreen
+		var hole := _hole(mounted)
+		var ring := _ring(mounted)
+		if _missing_hole(mounted, hole) or _missing_ring(mounted, ring):
+			return
+		screen.preview_restart()
+		_tick(mounted, 0.6)
+		_assert_true(hole.visible and ring.visible, "the preview forms the black hole and the ring (save %s)" % saved)
+		_assert_true(is_equal_approx(_param(hole, "formation"), 0.5), "the preview forms it over the hold time (got %s)" % _param(hole, "formation"))
+		_assert_true(_hole_center(hole).is_equal_approx(_start(mounted).get_global_rect().get_center()), "the preview forms it on START")
+		_assert_eq(_held_seconds(), 0.0, "the preview is no hold, so the held seconds stay zero")
+		_tick(mounted, 0.61)
+		_tick(mounted, MainMenuScreenScript.SWALLOW_SECONDS + 0.01)
+		_assert_true(hole.visible and is_equal_approx(_param(hole, "fade"), 1.0), "the preview swallows the menu to black (save %s)" % saved)
+		_tick(mounted, MainMenuScreenScript.EMERGE_SECONDS + 0.01)
+		_assert_true(not hole.visible, "the preview fades the menu back in (save %s)" % saved)
+		_assert_eq(heard, [] as Array[String], "the preview erases no save (save %s)" % saved)
+		_assert_eq(_start_intent(mounted), UiIntentsScript.CONTINUE_GAME if saved else UiIntentsScript.START_GAME, "after the preview START answers as before (save %s)" % saved)
+		_dispose_all(mounted)
+
+
+func _test_a_press_during_the_preview_forming_takes_over() -> void:
+	var mounted := await _mount_with_dialog(true)
+	var heard := _listen(mounted)
+	var screen := mounted["screen"] as MainMenuScreen
+	screen.preview_restart()
+	_tick(mounted, 0.5)
+	_mouse_start(mounted, true)
+	_tick(mounted, 0.3)
+	_assert_true(is_equal_approx(_held_seconds(), 0.3), "a real press restarts the count as a real hold (got %s)" % _held_seconds())
+	_mouse_start(mounted, false)
+	_assert_eq(heard, [UiIntentsScript.CONTINUE_GAME] as Array[String], "a short real press during the preview continues")
+	_assert_true(not _hole(mounted).visible, "releasing the real press ends the preview's black hole")
 	_dispose_all(mounted)
 
 

@@ -27,6 +27,7 @@ func _run_async() -> void:
 		_test_boot_binds_the_dialog_manager(game_root)
 		await _test_the_title_debug_panel_opens_sample_dialogs(game_root)
 		await _test_the_debug_panel_simulates_the_save(game_root)
+		await _test_the_debug_panel_previews_the_restart(game_root)
 		_test_the_debug_panel_needs_a_debug_build(game_root)
 		await _test_an_open_dialog_sits_above_every_game_ui(game_root)
 		game_root.queue_free()
@@ -117,6 +118,37 @@ func _test_the_debug_panel_simulates_the_save(game_root: Node) -> void:
 	(_find(panel, "DialogDebugSaveFollowButton") as BaseButton).pressed.emit()
 	_assert_eq(_has_save(), true, "following the actual save should publish the file again")
 	_assert_eq(FileAccess.get_file_as_bytes(TEST_SAVE_PATH), saved_bytes, "the save simulations should leave the save file untouched")
+	_remove_test_save()
+	game_root._save_path = game_root.SAVE_PATH
+
+
+func _test_the_debug_panel_previews_the_restart(game_root: Node) -> void:
+	game_root._save_path = TEST_SAVE_PATH
+	_remove_test_save()
+	game_root.new_game()
+	game_root._skip_chapter_one()
+	game_root.show_main_menu()
+	await process_frame
+	_assert_true(FileAccess.file_exists(TEST_SAVE_PATH), "the preview test starts from a real save")
+	var panel := _live(game_root, "DialogDebugPanel")
+	var preview := _find(panel, "DialogDebugRestartPreviewButton") as BaseButton
+	_assert_true(preview != null, "the debug panel should offer a black hole restart preview")
+	var menu := _live(game_root, "MainMenuLayer")
+	var hole := _find(menu, "MainMenuBlackHole") as Control
+	if preview == null or menu == null or hole == null:
+		return
+	preview.pressed.emit()
+	menu._process(0.6)
+	_assert_true(hole.visible, "the preview forms the black hole on the title")
+	menu._process(0.61)
+	menu._process(0.5)
+	_assert_true(hole.visible and float((hole.material as ShaderMaterial).get_shader_parameter("swallow")) > 0.0, "the preview swallows the title")
+	menu._process(0.51)
+	menu._process(0.61)
+	_assert_true(not hole.visible, "the preview ends with the title faded back in")
+	_assert_true(FileAccess.file_exists(TEST_SAVE_PATH), "the preview leaves the save file alone")
+	_assert_eq(_has_save(), true, "after the preview the title still sees the save")
+	_assert_eq(game_root.session_mode(), "main_menu", "the preview stays on the title")
 	_remove_test_save()
 	game_root._save_path = game_root.SAVE_PATH
 

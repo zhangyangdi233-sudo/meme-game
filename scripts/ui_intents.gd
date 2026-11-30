@@ -29,6 +29,8 @@ const EXIT_GAME := "exit_game"
 const LANGUAGE_PICKER := "language_picker"
 ## A full hold of START with a save swallowed the menu: the host erases the save and the title stays. Payload: {}.
 const SAVE_ERASE_REQUESTED := "save_erase_requested"
+## The title's debug panel (debug builds only) asks the main menu to play that restart without erasing. Payload: {}.
+const RESTART_PREVIEW_REQUESTED := "restart_preview_requested"
 
 ## Language picker choice. Payload: {KEY_LOCALE: String}.
 const LANGUAGE_SELECTED := "language_selected"
