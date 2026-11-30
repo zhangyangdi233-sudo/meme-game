@@ -675,6 +675,12 @@ func _save_slot() -> SaveSlotScript:
 	return SaveSlotScript.new(_save_path, SAVE_FILE_VERSION)
 
 
+## The title's full START hold (#107): the run is gone, the title stays and learns it.
+func _erase_save() -> void:
+	_save_slot().erase()
+	_publish_has_save()
+
+
 func _publish_has_save() -> void:
 	var has_save := _value_model(PropertyKeysScript.HAS_SAVE)
 	if has_save == null:
@@ -2030,6 +2036,8 @@ func _on_ui_intent(intent_name: String, payload: Dictionary) -> void:
 			new_game.call_deferred()
 		UiIntentsScript.CONTINUE_GAME:
 			_continue_or_new_game.call_deferred()
+		UiIntentsScript.SAVE_ERASE_REQUESTED:
+			_erase_save()
 		UiIntentsScript.EXIT_GAME:
 			_request_quit_game()
 		UiIntentsScript.LANGUAGE_PICKER:

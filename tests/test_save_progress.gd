@@ -1,6 +1,6 @@
 extends SceneTree
 ## Returning to the title writes the save; START continues from it, and starts a new game when the save is missing or unreadable.
-## Holding START with a save and answering YES starts a new game through the host.
+## Holding START with a save swallows the title, which asks the host to erase the save; the title stays.
 
 const RegistryScript = preload("res://framework/service_registry.gd")
 const ServiceKeysScript = preload("res://scripts/service_keys.gd")
@@ -107,14 +107,14 @@ func _run() -> void:
 	game_root._render()
 	_assert_eq(Harness.guidance_leftovers(game_root), [], "a loaded save should show no guide, test aid or tower app")
 	_assert_true(not (game_root.game.to_save_data().get("state", {}) as Dictionary).has("tutorial_progress"), "a loaded run should save no tutorial progress")
-	await _test_holding_start_and_yes_starts_a_new_game(game_root)
+	await _test_holding_start_erases_the_save_and_stays_on_the_title(game_root)
 	await _test_start_without_a_save_starts_a_new_game(game_root)
 	await _test_start_with_a_broken_save_starts_a_new_game(game_root)
 	game_root.queue_free()
 	await process_frame
 
 
-func _test_holding_start_and_yes_starts_a_new_game(game_root: Node) -> void:
+func _test_holding_start_erases_the_save_and_stays_on_the_title(game_root: Node) -> void:
 	game_root._skip_chapter_one()
 	game_root.game.day = 5
 	game_root.show_main_menu()
@@ -130,19 +130,22 @@ func _test_holding_start_and_yes_starts_a_new_game(game_root: Node) -> void:
 	start.button_down.emit()
 	screen._process(1.21)
 	var dialog := _find_node_by_name(game_root, "DialogLayer") as Control
-	_assert_true(dialog != null and dialog.is_visible_in_tree(), "holding START with a save opens the restart dialog")
-	var row := _find_node_by_name(dialog, "DialogButtonRow") if dialog != null else null
-	if row == null or row.get_child_count() != 2:
-		_assert_true(false, "the restart dialog should offer YES and NO")
-		return
+	_assert_true(dialog == null or not dialog.is_visible_in_tree(), "holding START with a save opens no restart dialog")
+	screen._process(0.5)
+	_assert_true(FileAccess.file_exists(TEST_SAVE_PATH), "the save stays until the menu is swallowed whole")
+	screen._process(0.51)
+	await process_frame
+	_assert_true(not FileAccess.file_exists(TEST_SAVE_PATH), "once the menu is swallowed the host erases the save file")
+	_assert_eq(_has_save_model(), false, "the title learns the save is gone")
+	_assert_eq(game_root.session_mode(), "main_menu", "the erased save leaves the player on the same title")
+	_assert_true(not hint.is_visible_in_tree(), "with the save erased the hold hint hides")
 	start.button_up.emit()
-	(row.get_child(0) as Button).pressed.emit()
 	await process_frame
-	await process_frame
-	_assert_eq(game_root.game.day, 1, "YES should start a new run")
-	_assert_true(_find_node_by_name(game_root, "OpeningNarrationPanel") != null, "YES should play the opening narration")
-	_assert_true(FileAccess.file_exists(TEST_SAVE_PATH), "YES should leave the old save for the next save to overwrite")
-
+	_assert_eq(game_root.session_mode(), "main_menu", "releasing START after the swallow starts no game")
+	# The black fades off the title before its words answer again.
+	screen._process(0.61)
+	var hole := _find_node_by_name(game_root, "MainMenuBlackHole") as Control
+	_assert_true(hole != null and not hole.visible, "the black hole is gone once the title fades back in")
 
 func _test_start_without_a_save_starts_a_new_game(game_root: Node) -> void:
 	game_root.show_main_menu()

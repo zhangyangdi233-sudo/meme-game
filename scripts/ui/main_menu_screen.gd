@@ -4,11 +4,14 @@ extends UIBase
 ## Title layout. Opening watches pollution and has_save; closing stops.
 ## Palette and what START raises are computed here. They are not models.
 ## START continues when a save exists and starts a new game otherwise.
-## With a save, holding START (mouse, or a confirm key or pad button on a focused START) for HOLD_SECONDS opens
-## the restart dialog right away; that hold's release raises nothing. A shorter hold is a plain press.
-## Without a save the hold never opens the dialog and its release starts a new game.
-## With a save, a ring fills clockwise while START is held: around the cursor for a mouse hold (following it),
-## on START's center for a key or pad hold. It hides, empty, on release or once the dialog opens.
+## With a save, holding START (mouse, or a confirm key or pad button on a focused START) for HOLD_SECONDS restarts
+## with no dialog (#107): the menu is swallowed into a black hole over SWALLOW_SECONDS, then, black, it closes, asks the
+## host to erase the save (SAVE_ERASE_REQUESTED) and fades back in over EMERGE_SECONDS. That hold's release raises
+## nothing, and no word raises anything until the black is gone. A shorter hold is a plain press.
+## Without a save the hold restarts nothing and its release starts a new game.
+## With a save, a ring fills clockwise and the black hole forms while START is held: around the cursor for a mouse
+## hold (following it), on START's center for a key or pad hold. Both hide, empty, on release; the ring also once the
+## swallow starts. Closing the menu mid-swallow erases nothing and clears the black hole.
 ## The hint above START shows only with a save, pale until START is hovered or focused.
 ## While open the hint follows the language in that language's formal font (LocaleFont), not the pixel font.
 ## Each open starts closed: only the red band covers, the slabs are green where it does not, and the words are hidden.
@@ -23,12 +26,15 @@ const UiIntentsScript = preload("res://scripts/ui_intents.gd")
 const START_BUTTON := "MainMenuStartButton"
 const HINT_LABEL := "MainMenuHoldHint"
 const HOLD_RING := "MainMenuHoldRing"
+const BLACK_HOLE := "MainMenuBlackHole"
 const BUTTON_INTENTS := {
 	START_BUTTON: UiIntentsScript.START_GAME,
 	"MainMenuExitButton": UiIntentsScript.EXIT_GAME,
 	"MainMenuLanguageButton": UiIntentsScript.LANGUAGE_PICKER,
 }
 const HOLD_SECONDS := 1.2
+const SWALLOW_SECONDS := 1.0
+const EMERGE_SECONDS := 0.6
 const SLABS_OUTLINE := "MainMenuSlabsOutline"
 const SLABS_CREAM := "MainMenuSlabs"
 const RED_BACKDROP := "MainMenuRedBackdrop"
@@ -39,10 +45,6 @@ const REVEAL_WORDS: Array[String] = [START_BUTTON, "MainMenuLanguageButton", "Ma
 const WORD_START := 0.35
 const WORD_STAGGER := 0.15
 const WORD_FADE := 0.35
-## UI catalog source keys of the restart dialog.
-const RESTART_QUESTION := "确定要重新开始游戏吗？"
-const RESTART_YES := "是"
-const RESTART_NO := "否"
 ## The hint's look, sampled from the art mock (Restart_prompt_uc / _c) until art sends final values.
 ## Fixed colors, not palette roles. The pixel font set in the scene is only the editor's stand-in for the locale font.
 const HINT_COLOR_IDLE := Color("8d303880")
@@ -52,12 +54,9 @@ const GameUiThemeScript = preload("res://scripts/ui/game_ui_theme.gd")
 const GameModelsScript = preload("res://scripts/game/game_models.gd")
 const LocaleFontScript = preload("res://scripts/ui/locale_font.gd")
 const HoldRingScript = preload("res://scripts/ui/hold_ring.gd")
-const DialogScreenScript = preload("res://scripts/ui/dialog_screen.gd")
 const PollutionStageScript = preload("res://scripts/world/pollution_stage.gd")
 const PropertyKeysScript = preload("res://scripts/property_keys.gd")
 const PropertyWatchScript = preload("res://scripts/game/property_watch.gd")
-const ServiceKeysScript = preload("res://scripts/service_keys.gd")
-const ServiceRegistryScript = preload("res://framework/service_registry.gd")
 
 var _watch: PropertyWatchScript = PropertyWatchScript.new(self, {
 	PropertyKeysScript.POLLUTION: _on_pollution,
@@ -67,8 +66,13 @@ var _watch: PropertyWatchScript = PropertyWatchScript.new(self, {
 var _saved := false
 var _holding := false
 var _held_seconds := 0.0
-## The current press already opened the restart dialog, so its release raises nothing.
+## The current press already started the swallow, so its release raises nothing.
 var _hold_fired := false
+## 0 to 1 while the menu is swallowed; then the black fades from 1 to 0 while `_emerging`.
+var _swallowing := false
+var _swallow := 0.0
+var _emerging := false
+var _fade := 0.0
 var _start_hovered := false
 var _start_focused := false
 ## The press that started the current hold was the left mouse button, so the ring follows `_cursor` instead of sitting on START.
@@ -132,6 +136,7 @@ func present(_context: Dictionary) -> void:
 func dismiss() -> void:
 	_watch.stop()
 	_end_hold()
+	_clear_black_hole()
 
 
 func _process(delta: float) -> void:
@@ -141,14 +146,21 @@ func _process(delta: float) -> void:
 	if _opening and _reveal < 1.0:
 		_paint_reveal(minf(1.0, _reveal + delta / REVEAL_SECONDS))
 		_sync_process()
+	if _swallowing:
+		_advance_swallow(delta)
+	elif _emerging:
+		_advance_emerge(delta)
 	if not _holding:
 		return
 	_held_seconds += delta
 	_write_held(_held_seconds)
 	if _saved and not _hold_fired and _held_seconds >= HOLD_SECONDS:
 		_hold_fired = true
-		_open_restart_dialog()
+		_swallowing = true
+		_swallow = 0.0
+		_sync_process()
 	_paint_ring()
+	_paint_black_hole()
 
 
 func _on_pollution(value: Variant) -> void:
@@ -170,6 +182,8 @@ func _on_locale(value: Variant) -> void:
 
 
 func _intent_for(button_name: String, intent_name: String) -> String:
+	if _swallowing or _emerging:
+		return ""
 	if button_name != START_BUTTON:
 		return intent_name
 	if _hold_fired:
@@ -197,6 +211,7 @@ func _on_start_down() -> void:
 	_held_seconds = 0.0
 	_sync_process()
 	_paint_ring()
+	_paint_black_hole()
 
 
 func _on_start_up() -> void:
@@ -211,25 +226,37 @@ func _end_hold() -> void:
 	_sync_process()
 	_write_held(0.0)
 	_paint_ring()
+	_paint_black_hole()
 
 
-func _open_restart_dialog() -> void:
-	if not ServiceRegistryScript.has(ServiceKeysScript.DIALOG):
+## Swallowed whole, the black screen hides the menu closing and the host erasing the save before it fades.
+func _advance_swallow(delta: float) -> void:
+	_swallow = minf(1.0, _swallow + delta / SWALLOW_SECONDS)
+	if _swallow >= 1.0:
+		_swallowing = false
+		_emerging = true
+		_fade = 1.0
+		_close_menu()
+		GameEventBus.raise(UiIntentsScript.SAVE_ERASE_REQUESTED)
+	_sync_process()
+	_paint_black_hole()
+
+
+func _advance_emerge(delta: float) -> void:
+	_fade = maxf(0.0, _fade - delta / EMERGE_SECONDS)
+	if _fade <= 0.0:
+		_clear_black_hole()
 		return
-	var dialog := ServiceRegistryScript.resolve(ServiceKeysScript.DIALOG) as ScreenManager
-	dialog.open({
-		DialogScreenScript.KEY_MESSAGE: RESTART_QUESTION,
-		DialogScreenScript.KEY_BUTTONS: [
-			{DialogScreenScript.KEY_TEXT: RESTART_YES, DialogScreenScript.KEY_CALLBACK: _restart},
-			{DialogScreenScript.KEY_TEXT: RESTART_NO},
-		],
-		DialogScreenScript.KEY_CANCEL_INDEX: 1,
-		DialogScreenScript.KEY_OWNER: self,
-	})
+	_paint_black_hole()
 
 
-func _restart() -> void:
-	GameEventBus.raise(UiIntentsScript.RESTART_REQUESTED)
+func _clear_black_hole() -> void:
+	_swallowing = false
+	_emerging = false
+	_swallow = 0.0
+	_fade = 0.0
+	_sync_process()
+	_paint_black_hole()
 
 
 ## How long START has been held, for the debug panel; zero when it is not held.
@@ -250,21 +277,50 @@ func _on_start_focus(focused: bool) -> void:
 	_paint_hint()
 
 
-## Shown only while a hold with a save can still open the dialog. Progress is the debug panel's held seconds over HOLD_SECONDS.
+## Shown only while a hold with a save can still start the swallow. Progress is the debug panel's held seconds over HOLD_SECONDS.
 func _paint_ring() -> void:
 	var ring := _ring()
 	if ring == null:
 		return
-	ring.visible = _holding and _saved and not _hold_fired
+	ring.visible = _forming()
 	ring.progress = _held_seconds / HOLD_SECONDS if ring.visible else 0.0
-	if not ring.visible:
+	if ring.visible:
+		ring.center_at(_hold_point())
+
+
+## Forms with the ring, at the same point, then holds that point while it swallows. Once the screen is black only
+## `fade` lifts it, over the menu as it now is.
+## It takes the mouse only once the swallow starts, so a mouse hold keeps moving it until then.
+func _paint_black_hole() -> void:
+	var hole := _black_hole()
+	var material := hole.material as ShaderMaterial if hole != null else null
+	if material == null:
 		return
+	var forming := _forming()
+	hole.visible = forming or _swallowing or _emerging
+	hole.mouse_filter = Control.MOUSE_FILTER_STOP if _swallowing or _emerging else Control.MOUSE_FILTER_IGNORE
+	var formation := 0.0
+	if forming:
+		formation = _held_seconds / HOLD_SECONDS
+		material.set_shader_parameter("center", hole.get_global_transform().affine_inverse() * _hold_point())
+	elif _swallowing:
+		formation = 1.0
+	material.set_shader_parameter("rect_size", hole.size)
+	material.set_shader_parameter("formation", formation)
+	material.set_shader_parameter("swallow", _swallow if _swallowing else 0.0)
+	material.set_shader_parameter("fade", _fade)
+
+
+func _forming() -> bool:
+	return _holding and _saved and not _hold_fired
+
+
+## The cursor for a mouse hold, START's center for a key or pad hold.
+func _hold_point() -> Vector2:
 	if _held_by_mouse:
-		ring.center_at(_cursor)
-		return
+		return _cursor
 	var start := _start_button()
-	if start != null:
-		ring.center_at(start.get_global_rect().get_center())
+	return start.get_global_rect().get_center() if start != null else Vector2.ZERO
 
 
 ## Dark while START shows its hover art (hovered or focused), pale otherwise.
@@ -286,8 +342,12 @@ func _ring() -> HoldRingScript:
 	return get_node_or_null("%" + HOLD_RING) as HoldRingScript
 
 
+func _black_hole() -> ColorRect:
+	return get_node_or_null("%" + BLACK_HOLE) as ColorRect
+
+
 func _sync_process() -> void:
-	set_process(_holding or (_opening and _reveal < 1.0))
+	set_process(_holding or _swallowing or _emerging or (_opening and _reveal < 1.0))
 
 
 func _close_menu() -> void:

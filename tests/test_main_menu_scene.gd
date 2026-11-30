@@ -1,7 +1,9 @@
 extends SceneTree
 ## Main menu layout scene: node contract, palette roles under both palettes, and isolation from the global UI theme walk.
-## With a save, holding START opens the restart dialog; the hint above START shows only with a save.
-## While START is held with a save, a ring fills clockwise around the cursor (mouse) or on START (keys, pad).
+## With a save, holding START swallows the menu into a black hole and erases the save, with no dialog;
+## the hint above START shows only with a save.
+## While START is held with a save, a ring fills clockwise and a black hole forms around the cursor (mouse) or on
+## START (keys, pad).
 
 const ScreenManagerScript = preload("res://scripts/ui/screen_manager.gd")
 const GameEventBusScript = preload("res://scripts/ui/game_event_bus.gd")
@@ -14,7 +16,6 @@ const RegistryScript = preload("res://framework/service_registry.gd")
 const ServiceKeysScript = preload("res://scripts/service_keys.gd")
 const PropertyKeysScript = preload("res://scripts/property_keys.gd")
 const DialogScreenScript = preload("res://scripts/ui/dialog_screen.gd")
-const UICatalogScript = preload("res://scripts/localization/ui_catalog.gd")
 const DialogDebugPanelScene = preload("res://scenes/ui/dialog_debug_panel.tscn")
 const LocaleFontScript = preload("res://scripts/ui/locale_font.gd")
 const HoldRingScript = preload("res://scripts/ui/hold_ring.gd")
@@ -56,13 +57,17 @@ func _run() -> void:
 
 
 func _run_hold() -> void:
-	await _test_holding_start_with_a_save_opens_the_restart_dialog()
+	await _test_a_full_hold_swallows_the_menu_without_a_dialog()
 	await _test_a_short_press_with_a_save_still_continues()
 	await _test_keys_and_the_pad_hold_start_too()
 	await _test_without_a_save_holding_start_starts_a_new_game()
-	await _test_the_restart_dialog_words_and_buttons()
-	await _test_yes_restarts_and_no_or_escape_only_close()
-	await _test_closing_the_menu_closes_the_restart_dialog()
+	await _test_the_swallow_erases_the_save_and_reopens_the_menu_closed()
+	await _test_no_word_answers_while_the_menu_is_swallowed()
+	await _test_closing_the_menu_mid_swallow_keeps_the_save()
+	await _test_the_black_hole_forms_with_the_ring()
+	await _test_releasing_early_hides_the_black_hole()
+	await _test_without_a_save_no_black_hole_forms()
+	await _test_keys_and_the_pad_put_the_black_hole_on_start()
 	await _test_the_hold_hint_follows_the_save_language_and_hover()
 	await _test_the_hold_hint_uses_the_language_font()
 	await _test_the_debug_panel_shows_how_long_start_is_held()
@@ -75,18 +80,23 @@ func _run_hold() -> void:
 	_test_the_ring_fills_clockwise_from_twelve()
 
 
-func _test_holding_start_with_a_save_opens_the_restart_dialog() -> void:
+func _test_a_full_hold_swallows_the_menu_without_a_dialog() -> void:
 	var mounted := await _mount_with_dialog(true)
 	var heard := _listen(mounted)
+	var hole := _hole(mounted)
+	if _missing_hole(mounted, hole):
+		return
 	_mouse_start(mounted, true)
 	_tick(mounted, 0.9)
 	_tick(mounted, 0.29)
-	_assert_true(not _dialog_open(mounted), "held under 1.2 seconds the restart dialog stays closed")
+	_assert_eq(_param(hole, "swallow"), 0.0, "held under 1.2 seconds nothing is swallowed yet")
 	_tick(mounted, 0.02)
-	_assert_true(_dialog_open(mounted), "held 1.2 seconds the restart dialog opens before release")
+	_assert_true(not _dialog_open(mounted), "a full hold opens no restart dialog")
+	_tick(mounted, MainMenuScreenScript.SWALLOW_SECONDS * 0.5)
+	_assert_true(_param(hole, "swallow") > 0.0 and _param(hole, "swallow") < 1.0, "a full hold starts swallowing the menu before release (got %s)" % _param(hole, "swallow"))
+	_assert_eq(hole.mouse_filter, Control.MOUSE_FILTER_STOP, "while swallowing the black hole takes the mouse")
 	_mouse_start(mounted, false)
-	_assert_eq(heard, [] as Array[String], "releasing after the dialog opened raises nothing")
-	_assert_true(_dialog_open(mounted), "releasing after the dialog opened leaves it open")
+	_assert_eq(heard, [] as Array[String], "releasing during the swallow raises nothing")
 	_dispose_all(mounted)
 
 
@@ -114,13 +124,11 @@ func _test_keys_and_the_pad_hold_start_too() -> void:
 		start.grab_focus()
 		_confirm(source, true)
 		_tick(mounted, 1.21)
-		_assert_true(_dialog_open(mounted), "holding %s on a focused START opens the restart dialog" % source)
-		# The key release goes to the dialog, so START may never hear it; the open dialog ends the hold.
-		_tick(mounted, 0.5)
-		_assert_eq(_held_seconds(), 0.0, "once %s opens the dialog the hold stops counting" % source)
+		_tick(mounted, 0.1)
+		_assert_true(not _dialog_open(mounted), "holding %s on a focused START opens no dialog" % source)
+		_assert_true(_param(_hole(mounted), "swallow") > 0.0, "holding %s on a focused START swallows the menu" % source)
 		_confirm(source, false)
-		_assert_true(_dialog_open(mounted), "releasing %s does not press the dialog's focused button" % source)
-		_assert_eq(heard, [] as Array[String], "releasing %s after the dialog opened raises nothing" % source)
+		_assert_eq(heard, [] as Array[String], "releasing %s during the swallow raises nothing" % source)
 		_dispose_all(mounted)
 	var mounted := await _mount_with_dialog(true)
 	var heard := _listen(mounted)
@@ -144,58 +152,142 @@ func _test_without_a_save_holding_start_starts_a_new_game() -> void:
 	_dispose_all(mounted)
 
 
-func _test_the_restart_dialog_words_and_buttons() -> void:
-	var mounted := await _mount_with_dialog(true)
-	_hold_until_dialog(mounted)
-	var dialog := _dialog_screen(mounted)
-	_assert_eq(_text(dialog, "DialogMessage"), "[确定要重新开始游戏吗？]", "the question is the catalog source key, translated")
-	var buttons := _dialog_buttons(mounted)
-	_assert_eq(buttons.size(), 2, "the restart dialog has two buttons")
-	if buttons.size() == 2:
-		_assert_eq(buttons[0].text, "[是]", "YES sits on the left")
-		_assert_eq(buttons[1].text, "[否]", "NO sits on the right")
-		_assert_true(buttons[1].has_focus(), "NO takes the focus when the dialog opens")
-	for locale in ["en", "ja"]:
-		var entries: Dictionary = UICatalogScript.entries(locale)
-		var expected: Dictionary = {
-			"en": {"确定要重新开始游戏吗？": "Are you sure you want to restart?", "是": "YES", "否": "NO", "长按重新开始": "hold to restart"},
-			"ja": {"确定要重新开始游戏吗？": "ゲームを再起動してもよろしいですか？", "是": "はい", "否": "いいえ", "长按重新开始": "長押しでリスタート"},
-		}[locale]
-		for source in expected.keys():
-			_assert_eq(str(entries.get(source, "")), str(expected[source]), "%s catalog should word %s" % [locale, source])
-	_dispose_all(mounted)
-
-
-func _test_yes_restarts_and_no_or_escape_only_close() -> void:
+func _test_the_swallow_erases_the_save_and_reopens_the_menu_closed() -> void:
 	var mounted := await _mount_with_dialog(true)
 	var heard := _listen(mounted)
-	if not _hold_until_dialog(mounted):
-		_dispose_all(mounted)
+	var hole := _hole(mounted)
+	if _missing_hole(mounted, hole):
 		return
-	_dialog_buttons(mounted)[1].pressed.emit()
-	_assert_true(not _dialog_open(mounted), "NO closes the dialog")
-	_assert_eq(heard, [] as Array[String], "NO raises nothing")
+	var screen := mounted["screen"] as MainMenuScreen
+	screen.open_menu()
+	_tick(mounted, MainMenuScreenScript.REVEAL_SECONDS + 0.01)
+	_mouse_start(mounted, true)
+	_tick(mounted, MainMenuScreenScript.HOLD_SECONDS + 0.01)
+	_tick(mounted, MainMenuScreenScript.SWALLOW_SECONDS - 0.05)
+	_assert_eq(heard, [] as Array[String], "the save is not erased before the screen is swallowed whole")
+	_tick(mounted, 0.06)
+	_assert_eq(heard, [UiIntentsScript.SAVE_ERASE_REQUESTED] as Array[String], "once swallowed whole the menu asks the host to erase the save")
+	_assert_eq(screen.reveal_progress(), 0.0, "the menu comes back closed, as when first opened")
+	_assert_true(hole.visible and is_equal_approx(_param(hole, "fade"), 1.0), "the screen is still black when the save is erased")
+	# The host erases the save, which the title watches.
+	Harness.publish_title_facts(0, false)
+	_tick(mounted, MainMenuScreenScript.EMERGE_SECONDS * 0.5)
+	_assert_true(_param(hole, "fade") > 0.0 and _param(hole, "fade") < 1.0, "the black fades out (got %s)" % _param(hole, "fade"))
+	_tick(mounted, MainMenuScreenScript.EMERGE_SECONDS * 0.5 + 0.01)
+	_assert_true(not hole.visible, "once faded the black hole is gone")
+	_assert_eq(hole.mouse_filter, Control.MOUSE_FILTER_IGNORE, "once gone the black hole lets the mouse through")
 	_mouse_start(mounted, false)
-	_hold_until_dialog(mounted)
-	_press_escape()
-	_assert_true(not _dialog_open(mounted), "Escape closes the dialog")
-	_assert_eq(heard, [] as Array[String], "Escape works like NO and raises nothing")
-	_mouse_start(mounted, false)
-	_hold_until_dialog(mounted)
-	_dialog_buttons(mounted)[0].pressed.emit()
-	_assert_true(not _dialog_open(mounted), "YES closes the dialog")
-	_assert_eq(heard, [UiIntentsScript.RESTART_REQUESTED] as Array[String], "YES asks the host to restart on the bound bus")
+	_assert_eq(heard, [UiIntentsScript.SAVE_ERASE_REQUESTED] as Array[String], "releasing after the swallow still raises nothing")
+	_assert_eq(_start_intent(mounted), UiIntentsScript.START_GAME, "with the save erased START starts a new game")
+	var hint := Harness.find_node_by_name(mounted["screen"], "MainMenuHoldHint") as Label
+	_assert_true(hint != null and not hint.visible, "with the save erased the hold hint hides")
 	_dispose_all(mounted)
 
 
-func _test_closing_the_menu_closes_the_restart_dialog() -> void:
+func _test_no_word_answers_while_the_menu_is_swallowed() -> void:
 	var mounted := await _mount_with_dialog(true)
 	var heard := _listen(mounted)
-	_hold_until_dialog(mounted)
-	mounted["manager"].close()
-	_assert_true(not _dialog_open(mounted), "closing the main menu closes its restart dialog")
-	_assert_eq(heard, [] as Array[String], "the dialog closed with the menu runs no callback")
+	_start(mounted).grab_focus()
+	_confirm("enter", true)
+	_tick(mounted, MainMenuScreenScript.HOLD_SECONDS + 0.01)
+	_confirm("enter", false)
+	for word in ["MainMenuExitButton", "MainMenuLanguageButton", "MainMenuStartButton"]:
+		(Harness.find_node_by_name(mounted["screen"], word) as BaseButton).pressed.emit()
+	_assert_eq(heard, [] as Array[String], "no word raises its intent while the menu is swallowed")
+	_tick(mounted, MainMenuScreenScript.SWALLOW_SECONDS + 0.01)
+	(Harness.find_node_by_name(mounted["screen"], "MainMenuExitButton") as BaseButton).pressed.emit()
+	_assert_eq(heard, [UiIntentsScript.SAVE_ERASE_REQUESTED] as Array[String], "no word raises its intent while the black fades")
+	_tick(mounted, MainMenuScreenScript.EMERGE_SECONDS + 0.01)
+	(Harness.find_node_by_name(mounted["screen"], "MainMenuExitButton") as BaseButton).pressed.emit()
+	_assert_eq(heard.back(), UiIntentsScript.EXIT_GAME, "once the black is gone the words answer again")
 	_dispose_all(mounted)
+
+
+func _test_closing_the_menu_mid_swallow_keeps_the_save() -> void:
+	var mounted := await _mount_with_dialog(true)
+	var heard := _listen(mounted)
+	var hole := _hole(mounted)
+	if _missing_hole(mounted, hole):
+		return
+	_mouse_start(mounted, true)
+	_tick(mounted, MainMenuScreenScript.HOLD_SECONDS + 0.01)
+	_tick(mounted, 0.2)
+	mounted["manager"].close()
+	_mouse_start(mounted, false)
+	_tick(mounted, MainMenuScreenScript.SWALLOW_SECONDS + MainMenuScreenScript.EMERGE_SECONDS)
+	_assert_eq(heard, [] as Array[String], "a menu closed mid-swallow erases no save")
+	_assert_true(not hole.visible and _param(hole, "swallow") == 0.0, "closing the menu clears the black hole")
+	mounted["manager"].open({})
+	_assert_eq(_start_intent(mounted), UiIntentsScript.CONTINUE_GAME, "reopened, START still continues the kept save")
+	_dispose_all(mounted)
+
+
+func _test_the_black_hole_forms_with_the_ring() -> void:
+	var mounted := await _mount_with_dialog(true)
+	var hole := _hole(mounted)
+	var ring := _ring(mounted)
+	if _missing_hole(mounted, hole) or _missing_ring(mounted, ring):
+		return
+	_assert_true(not hole.visible, "no black hole before START is held")
+	var press_at := _start(mounted).get_global_rect().position + Vector2(40.0, 30.0)
+	_mouse_start(mounted, true, press_at)
+	_assert_true(hole.visible, "pressing START with a save shows the black hole")
+	_tick(mounted, 0.6)
+	_assert_true(is_equal_approx(_param(hole, "formation"), ring.progress), "the black hole forms with the ring (got %s, ring %s)" % [_param(hole, "formation"), ring.progress])
+	_assert_true(_hole_center(hole).is_equal_approx(_ring_center(ring)), "the black hole sits where the ring is (got %s, want %s)" % [_hole_center(hole), _ring_center(ring)])
+	var moved_to := press_at + Vector2(160.0, 90.0)
+	_mouse_move(moved_to)
+	_tick(mounted, 0.1)
+	_assert_true(_hole_center(hole).is_equal_approx(moved_to), "the black hole follows the cursor (got %s, want %s)" % [_hole_center(hole), moved_to])
+	_assert_eq(hole.mouse_filter, Control.MOUSE_FILTER_IGNORE, "while forming the black hole lets the mouse through")
+	_tick(mounted, 0.51)
+	_assert_true(not ring.visible, "the ring disappears once the swallow starts")
+	_assert_true(is_equal_approx(_param(hole, "formation"), 1.0), "the swallow starts from a fully formed black hole")
+	_mouse_start(mounted, false, moved_to)
+	_dispose_all(mounted)
+
+
+func _test_releasing_early_hides_the_black_hole() -> void:
+	var mounted := await _mount_with_dialog(true)
+	var hole := _hole(mounted)
+	if _missing_hole(mounted, hole):
+		return
+	_mouse_start(mounted, true)
+	_tick(mounted, 0.5)
+	_mouse_start(mounted, false)
+	_assert_true(not hole.visible, "releasing early hides the black hole at once")
+	_assert_eq(_param(hole, "formation"), 0.0, "releasing early unforms the black hole")
+	_dispose_all(mounted)
+
+
+func _test_without_a_save_no_black_hole_forms() -> void:
+	var mounted := await _mount_with_dialog(false)
+	var hole := _hole(mounted)
+	if _missing_hole(mounted, hole):
+		return
+	_mouse_start(mounted, true)
+	_tick(mounted, 1.0)
+	_tick(mounted, 1.0)
+	_assert_true(not hole.visible, "without a save holding START forms no black hole")
+	_mouse_start(mounted, false)
+	_dispose_all(mounted)
+
+
+func _test_keys_and_the_pad_put_the_black_hole_on_start() -> void:
+	for source in ["enter", "space", "pad"]:
+		var mounted := await _mount_with_dialog(true)
+		var hole := _hole(mounted)
+		if _missing_hole(mounted, hole):
+			continue
+		var start := _start(mounted)
+		var center := start.get_global_rect().get_center()
+		_mouse_move(start.get_global_rect().position + Vector2(10.0, 10.0), false)
+		start.grab_focus()
+		_confirm(source, true)
+		_tick(mounted, 0.3)
+		_assert_true(_hole_center(hole).is_equal_approx(center), "holding %s puts the black hole on START's center (got %s)" % [source, _hole_center(hole)])
+		_confirm(source, false)
+		_dispose_all(mounted)
 
 
 func _test_the_hold_hint_follows_the_save_language_and_hover() -> void:
@@ -269,10 +361,9 @@ func _test_the_ring_fills_while_start_is_held() -> void:
 	_tick(mounted, 0.59)
 	_assert_true(ring.visible and ring.progress < 1.0, "just under 1.2 seconds the ring is not yet full")
 	_tick(mounted, 0.02)
-	_assert_true(_dialog_open(mounted), "a full ring opens the restart dialog")
-	_assert_true(not ring.visible, "the ring disappears once the dialog opens")
+	_assert_true(not ring.visible, "a full ring disappears as the swallow starts")
 	_tick(mounted, 0.5)
-	_assert_true(not ring.visible, "the ring stays hidden while the dialog is open")
+	_assert_true(not ring.visible, "the ring stays hidden while the menu is swallowed")
 	_dispose_all(mounted)
 
 
@@ -714,20 +805,29 @@ func _confirm(source: String, pressed: bool) -> void:
 	root.push_input(key)
 
 
-func _press_escape() -> void:
-	for pressed in [true, false]:
-		var escape := InputEventKey.new()
-		escape.keycode = KEY_ESCAPE
-		escape.physical_keycode = KEY_ESCAPE
-		escape.pressed = pressed
-		root.push_input(escape)
 
 
-func _hold_until_dialog(mounted: Dictionary) -> bool:
-	_mouse_start(mounted, true)
-	_tick(mounted, MainMenuScreenScript.HOLD_SECONDS + 0.01)
-	_assert_true(_dialog_open(mounted), "holding START should open the restart dialog")
-	return _dialog_open(mounted)
+func _hole(mounted: Dictionary) -> ColorRect:
+	return Harness.find_node_by_name(mounted["screen"], "MainMenuBlackHole") as ColorRect
+
+
+func _missing_hole(mounted: Dictionary, hole: ColorRect) -> bool:
+	if hole != null and hole.material is ShaderMaterial:
+		return false
+	_failures.append("the main menu should have a MainMenuBlackHole drawn by a shader")
+	_dispose_all(mounted)
+	return true
+
+
+func _param(hole: ColorRect, param_name: String) -> float:
+	var material := hole.material as ShaderMaterial if hole != null else null
+	return float(material.get_shader_parameter(param_name)) if material != null else -1.0
+
+
+## The shader's center is in the black hole's own pixels; tests compare it in global ones.
+func _hole_center(hole: ColorRect) -> Vector2:
+	var material := hole.material as ShaderMaterial
+	return hole.get_global_transform() * (material.get_shader_parameter("center") as Vector2)
 
 
 func _dialog_screen(mounted: Dictionary) -> Control:
@@ -739,20 +839,8 @@ func _dialog_open(mounted: Dictionary) -> bool:
 	return dialog != null and dialog.is_visible_in_tree()
 
 
-func _dialog_buttons(mounted: Dictionary) -> Array[Button]:
-	var found: Array[Button] = []
-	var row := Harness.find_node_by_name(_dialog_screen(mounted), "DialogButtonRow") if _dialog_screen(mounted) != null else null
-	if row == null:
-		return found
-	for child in row.get_children():
-		if child is Button and not child.is_queued_for_deletion():
-			found.append(child as Button)
-	return found
 
 
-func _text(host: Node, node_name: String) -> String:
-	var label := Harness.find_node_by_name(host, node_name) as Label
-	return label.text if label != null else ""
 
 
 func _mount(pollution_value: int, has_save: bool) -> Dictionary:

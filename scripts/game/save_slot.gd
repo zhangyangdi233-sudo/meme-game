@@ -1,7 +1,7 @@
 class_name SaveSlot
 extends RefCounted
 ## One save file on disk, read back: the payload, and whether it holds a run to continue.
-## The host writes the file; the title's debug panel only asks whether it holds a run.
+## The host writes and erases the file; the title's debug panel only asks whether it holds a run.
 
 var _path: String
 var _version: int
@@ -29,3 +29,9 @@ func load_payload() -> Dictionary:
 
 func has_progress() -> bool:
 	return not load_payload().is_empty()
+
+
+## Removes the file; a missing one is already erased.
+func erase() -> void:
+	if FileAccess.file_exists(_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))
