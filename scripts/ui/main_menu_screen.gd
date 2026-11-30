@@ -68,11 +68,13 @@ var _holding := false
 var _held_seconds := 0.0
 ## The current press already started the swallow, so its release raises nothing.
 var _hold_fired := false
-## 0 to 1 while the menu is swallowed; then the black fades from 1 to 0 while `_emerging`.
-var _swallowing := false
+## A full hold restarts in two steps: the menu is swallowed (`_swallow` 0 to 1), then the black fades (`_fade` 1 to 0).
+enum Restart { NONE, SWALLOWING, EMERGING }
+var _restart := Restart.NONE
 var _swallow := 0.0
-var _emerging := false
 var _fade := 0.0
+## Each word's focus mode, kept while the restart takes the focus away.
+var _word_focus := {}
 var _start_hovered := false
 var _start_focused := false
 ## The press that started the current hold was the left mouse button, so the ring follows `_cursor` instead of sitting on START.
@@ -146,21 +148,19 @@ func _process(delta: float) -> void:
 	if _opening and _reveal < 1.0:
 		_paint_reveal(minf(1.0, _reveal + delta / REVEAL_SECONDS))
 		_sync_process()
-	if _swallowing:
-		_advance_swallow(delta)
-	elif _emerging:
-		_advance_emerge(delta)
+	match _restart:
+		Restart.SWALLOWING:
+			_advance_swallow(delta)
+		Restart.EMERGING:
+			_advance_emerge(delta)
 	if not _holding:
 		return
 	_held_seconds += delta
 	_write_held(_held_seconds)
 	if _saved and not _hold_fired and _held_seconds >= HOLD_SECONDS:
-		_hold_fired = true
-		_swallowing = true
-		_swallow = 0.0
-		_sync_process()
-	_paint_ring()
-	_paint_black_hole()
+		_start_swallow()
+		return
+	_paint_hold()
 
 
 func _on_pollution(value: Variant) -> void:
@@ -182,7 +182,7 @@ func _on_locale(value: Variant) -> void:
 
 
 func _intent_for(button_name: String, intent_name: String) -> String:
-	if _swallowing or _emerging:
+	if _restart != Restart.NONE:
 		return ""
 	if button_name != START_BUTTON:
 		return intent_name
@@ -210,8 +210,7 @@ func _on_start_down() -> void:
 	_holding = true
 	_held_seconds = 0.0
 	_sync_process()
-	_paint_ring()
-	_paint_black_hole()
+	_paint_hold()
 
 
 func _on_start_up() -> void:
@@ -225,16 +224,29 @@ func _end_hold() -> void:
 	_held_seconds = 0.0
 	_sync_process()
 	_write_held(0.0)
-	_paint_ring()
-	_paint_black_hole()
+	_paint_hold()
+
+
+## The hold is spent: it stops counting, and no word holds or takes the focus until the black is gone, so a key
+## cannot move between the hidden words or reopen the menu. `_hold_fired` stays until the next press, so this
+## press's release raises nothing even if it comes after the black is gone.
+func _start_swallow() -> void:
+	_holding = false
+	_hold_fired = true
+	_held_seconds = 0.0
+	_write_held(0.0)
+	_restart = Restart.SWALLOWING
+	_swallow = 0.0
+	_take_word_focus()
+	_sync_process()
+	_paint_hold()
 
 
 ## Swallowed whole, the black screen hides the menu closing and the host erasing the save before it fades.
 func _advance_swallow(delta: float) -> void:
 	_swallow = minf(1.0, _swallow + delta / SWALLOW_SECONDS)
 	if _swallow >= 1.0:
-		_swallowing = false
-		_emerging = true
+		_restart = Restart.EMERGING
 		_fade = 1.0
 		_close_menu()
 		GameEventBus.raise(UiIntentsScript.SAVE_ERASE_REQUESTED)
@@ -251,11 +263,32 @@ func _advance_emerge(delta: float) -> void:
 
 
 func _clear_black_hole() -> void:
-	_swallowing = false
-	_emerging = false
+	_restart = Restart.NONE
 	_swallow = 0.0
 	_fade = 0.0
+	_give_word_focus()
 	_sync_process()
+	_paint_black_hole()
+
+
+func _take_word_focus() -> void:
+	for word in REVEAL_WORDS:
+		var button := get_node_or_null("%" + word) as Control
+		if button != null and not _word_focus.has(word):
+			_word_focus[word] = button.focus_mode
+			button.focus_mode = Control.FOCUS_NONE
+
+
+func _give_word_focus() -> void:
+	for word in _word_focus:
+		var button := get_node_or_null("%" + word) as Control
+		if button != null:
+			button.focus_mode = _word_focus[word]
+	_word_focus.clear()
+
+
+func _paint_hold() -> void:
+	_paint_ring()
 	_paint_black_hole()
 
 
@@ -297,17 +330,17 @@ func _paint_black_hole() -> void:
 	if material == null:
 		return
 	var forming := _forming()
-	hole.visible = forming or _swallowing or _emerging
-	hole.mouse_filter = Control.MOUSE_FILTER_STOP if _swallowing or _emerging else Control.MOUSE_FILTER_IGNORE
+	hole.visible = forming or _restart != Restart.NONE
+	hole.mouse_filter = Control.MOUSE_FILTER_IGNORE if _restart == Restart.NONE else Control.MOUSE_FILTER_STOP
 	var formation := 0.0
 	if forming:
 		formation = _held_seconds / HOLD_SECONDS
 		material.set_shader_parameter("center", hole.get_global_transform().affine_inverse() * _hold_point())
-	elif _swallowing:
+	elif _restart == Restart.SWALLOWING:
 		formation = 1.0
 	material.set_shader_parameter("rect_size", hole.size)
 	material.set_shader_parameter("formation", formation)
-	material.set_shader_parameter("swallow", _swallow if _swallowing else 0.0)
+	material.set_shader_parameter("swallow", _swallow if _restart == Restart.SWALLOWING else 0.0)
 	material.set_shader_parameter("fade", _fade)
 
 
@@ -347,7 +380,7 @@ func _black_hole() -> ColorRect:
 
 
 func _sync_process() -> void:
-	set_process(_holding or _swallowing or _emerging or (_opening and _reveal < 1.0))
+	set_process(_holding or _restart != Restart.NONE or (_opening and _reveal < 1.0))
 
 
 func _close_menu() -> void:

@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Any UI that reports a player action uses the game event bus. The host listens in one place. The main menu is the first caller (`start_game`, `continue_game`, `exit_game`, `language_picker`). Every other UI surface moves onto that same bus: fixed screens and controls whose count is known only at runtime.
+Any UI that reports a player action uses the game event bus. The host listens in one place. The main menu is the first caller (`start_game`, `continue_game`, `exit_game`, `language_picker`, and `save_erase_requested` once a full START hold has swallowed it, #107). Every other UI surface moves onto that same bus: fixed screens and controls whose count is known only at runtime.
 
 The event carries the answer when the action has one: locale, ending choice, post, author, token, drag payload, volume, allow or skip, and the same kind of value.
 

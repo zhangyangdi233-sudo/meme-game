@@ -27,7 +27,7 @@ const START_GAME := "start_game"
 const CONTINUE_GAME := "continue_game"
 const EXIT_GAME := "exit_game"
 const LANGUAGE_PICKER := "language_picker"
-## A full hold of START with a save swallowed the menu: the host erases the save and the title stays.
+## A full hold of START with a save swallowed the menu: the host erases the save and the title stays. Payload: {}.
 const SAVE_ERASE_REQUESTED := "save_erase_requested"
 
 ## Language picker choice. Payload: {KEY_LOCALE: String}.

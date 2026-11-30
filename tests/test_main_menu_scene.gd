@@ -64,6 +64,7 @@ func _run_hold() -> void:
 	await _test_the_swallow_erases_the_save_and_reopens_the_menu_closed()
 	await _test_no_word_answers_while_the_menu_is_swallowed()
 	await _test_closing_the_menu_mid_swallow_keeps_the_save()
+	await _test_the_swallow_takes_the_focus_and_stops_the_count()
 	await _test_the_black_hole_forms_with_the_ring()
 	await _test_releasing_early_hides_the_black_hole()
 	await _test_without_a_save_no_black_hole_forms()
@@ -200,6 +201,31 @@ func _test_no_word_answers_while_the_menu_is_swallowed() -> void:
 	_tick(mounted, MainMenuScreenScript.EMERGE_SECONDS + 0.01)
 	(Harness.find_node_by_name(mounted["screen"], "MainMenuExitButton") as BaseButton).pressed.emit()
 	_assert_eq(heard.back(), UiIntentsScript.EXIT_GAME, "once the black is gone the words answer again")
+	_dispose_all(mounted)
+
+
+func _test_the_swallow_takes_the_focus_and_stops_the_count() -> void:
+	var mounted := await _mount_with_dialog(true)
+	var screen := mounted["screen"] as MainMenuScreen
+	var start := _start(mounted)
+	var quit_word := Harness.find_node_by_name(screen, "MainMenuExitButton") as Control
+	start.grab_focus()
+	_confirm("enter", true)
+	_tick(mounted, MainMenuScreenScript.HOLD_SECONDS + 0.01)
+	_assert_eq(screen.get_viewport().gui_get_focus_owner(), null, "the swallow takes the focus off START")
+	quit_word.grab_focus()
+	_assert_eq(screen.get_viewport().gui_get_focus_owner(), null, "no word takes the focus while the menu is swallowed")
+	_tick(mounted, 0.3)
+	_assert_eq(_held_seconds(), 0.0, "once the swallow starts the debug panel stops counting the hold")
+	_confirm("enter", false)
+	_tick(mounted, MainMenuScreenScript.SWALLOW_SECONDS)
+	quit_word.grab_focus()
+	_assert_eq(screen.get_viewport().gui_get_focus_owner(), null, "no word takes the focus while the black fades")
+	_tick(mounted, MainMenuScreenScript.EMERGE_SECONDS + 0.01)
+	_assert_eq(screen.reveal_progress(), 0.0, "the faded-in menu is still closed, with nothing focused")
+	_assert_eq(screen.get_viewport().gui_get_focus_owner(), null, "the faded-in menu has nothing focused, as when first opened")
+	start.grab_focus()
+	_assert_true(start.has_focus(), "once the black is gone the words take the focus again")
 	_dispose_all(mounted)
 
 

@@ -31,7 +31,10 @@ func has_progress() -> bool:
 	return not load_payload().is_empty()
 
 
-## Removes the file; a missing one is already erased.
+## Removes the file; a missing one is already erased. A file that will not go is reported, and stays a save.
 func erase() -> void:
-	if FileAccess.file_exists(_path):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))
+	if not FileAccess.file_exists(_path):
+		return
+	var error := DirAccess.remove_absolute(ProjectSettings.globalize_path(_path))
+	if error != OK:
+		push_warning("无法删除存档：%s（%s）" % [_path, error_string(error)])
