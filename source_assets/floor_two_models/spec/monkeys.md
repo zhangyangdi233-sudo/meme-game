@@ -1,0 +1,21 @@
+# Part "monkeys": the three wise monkeys, one alone in each of three corners (pieces/monkeys.py)
+
+The user's wish: "small statues of the three monkeys who see, hear and say no evil, put apart in corners of the maze". The game is called Aphasia: its girl has lost her words. So the third one, who holds its mouth shut, is hers; it stands last, just before the hall.
+They are the only thing in this hotel that somebody once chose with care, and they must be beautiful: small, old, heavy, quiet, a little sad. Not cute, not comic, not demonic.
+
+- Each: a seated Japanese macaque, 0.20 m high, an okimono of cast bronze about a hundred years old, as good Japanese casters made them: real anatomy (short muzzle, deep-set eyes, brow, small round ears, ruff of long hair round the face, narrow shoulders, long arms, bent back, short tail, long fingers and toes with nails), the coat
+  as combed, chased tufts that follow the body and overlap, bare face and hands smooth. Casting: tiny pits, one fine seam taken down with a file under an arm, chased eyes and nostrils.
+  * "monkey_see" (見ざる): both hands flat over the eyes, elbows in, head bowed a little.
+  * "monkey_hear" (聞かざる): palms pressed on the ears, elbows out, chin down, eyes shut tight.
+  * "monkey_speak" (言わざる): one hand over the mouth, the other over the first, eyes open, looking up at who stands before it: at an eye 1.3 m away and 0.75 m above its own. The eyes are the best of the three: wet dark bronze with a highlight.
+- And each a second time with its hands down in its lap: "monkey_see_free" (eyes open), "monkey_hear_free" (head raised, listening), "monkey_speak_free" (mouth a little open, as if about to say something). These are what the X-ray shows. Same body, same seat, same light: only head, arms, hands and face differ, so that the one becomes the other.
+  State: the covering ones are the state "wrong" (WRONG = (r"monkey_(see|hear|speak)$",)), the free ones the state "right"; so both are baked. In state "wrong" the free ones are not built.
+- Bronze: dark brown-black patina, warm metal showing through on brow, nose, knuckles, knees and spine, a breath of green in the deepest folds, wax sheen, a little dust on top of head, shoulders and lap (nobody has touched it for years). It is metal: check that it does not come out as brown plastic: narrow highlights, reflections of the corridor, dark where it mirrors dark.
+- Stand: a plain square pedestal 0.26 x 0.26 x 0.66 m of dark walnut veneer (mitred corners with a hair of light wood at the edge, a recessed black foot of 25 mm, satin lacquer, slight wear), a thin square of dark green felt cut smaller than the top; the monkey stands on it turned to the crossing. Carpet pressed round the foot.
+- Own frame: origin on the floor in the middle of the pedestal, pedestal parallel to the axes, wall corner at (+0.17, +0.17), the monkey looks towards (-1, -1). HANG: "monkey_see*" [(21.03, 8.28, 0, 0)], "monkey_hear*" [(-9.57, 33.78, 0, 0)], "monkey_speak*" [(0.63, 23.58, 0, 0)] (all of them north-east corners).
+  The pedestals go into piece "maze" at the three places, the figures are the pieces.
+- How: sculpt it as a field: smooth unions of capsules and ellipsoids laid along a posed skeleton (numpy distance field of about 0.7 mm, or Blender's own volume and remesh nodes), real skull, hands with five separate fingers; then the tufts as a displacement along a hair flow you lay over the body; then a mesh of up to 24 000 triangles with a normal map
+  (2048, from the fine mesh; Blender bakes it in a minute on the processor, hidden) and a mask texture (cavity, wear, bare skin). All three share body and textures' look. Keep the script: poses are parameters. If skimage is missing, Blender's Python has OpenVDB.
+  Look at the clay from four sides beside two or three real things you know well (Meiji bronze okimono, the carving at Nikko) and correct the anatomy before any texture: hands, muzzle and brow decide. No pictures from the net are needed; do not download anything.
+- Light: only the corridor's lamps. If the crossing's own downlight is one of the dead ones in plain.py, tell me: I light it. From 5 m one must see that a small dark figure stands there; from 1 m the face.
+- Views: from 5 m down the corridor, from 1.2 m at standing eye height, from 0.45 m at its own height, both states from the same eyes.

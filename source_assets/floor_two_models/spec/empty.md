@@ -1,0 +1,11 @@
+# Part "empty": the room that is not on the map (pieces/empty.py)
+
+The backrooms themselves, inside the hotel: just after the corridor that stood on its head, the player turns his head to the left and looks into an empty, low, papered room where no room can be. It is on no map. Nothing is in it.
+- plan.json "empty_room": room x -4.0 ... 4.1, y 24.0 ... 32.1, height 2.18 like the corridors; its only opening is the whole west side of the crossing (1,5): x 4.1 ... 4.3, y 27.25 ... 28.85, floor to ceiling, no door: the crossing's wall ends in the hotel's corner guards on both sides (`s.own_end(5.1, 28.05, 3)`, the jamb 0.2 m of papered wall, carpet runs through).
+- Partitions (rectangles in "walls"): four short pieces of papered wall from carpet to ceiling that begin at an outer wall or stand free and divide nothing, and one square pillar 0.5 x 0.5. Skirting runs round everything; all corners have the hotel's guards.
+- Same paper, same skirting, same thick carpet, but no doors, no signs, no furniture: only two double sockets, one of them at eye height, one air grille, one blank cover plate, a door frame's outline papered over (hardly visible, light from the side shows it).
+- Ceiling: not the corridor's coffers but the plain soffit with flush downlights on a regular 1.6 m grid as if it were an office; two thirds are dead, the ones that burn make islands of light: one near the entrance to one side, one behind the first partition so that its light comes round the corner, one far away; the far left corner is dark, but one can still make out
+  that it goes on behind the pillar. Contrast: from the entrance a third of the picture nearly black, a third at corridor brightness. No lamp straight before the entrance.
+- The carpet is laid in strips: one straight seam; slight vacuum tracks in the pile here and there, no footprints.
+- All into piece "maze" `with s.cell_of("empty")`. Paper is hung in strips of 0.92 m with joints one can just see, and does not repeat visibly over 8 m of wall.
+- Views: from the crossing (5.1, 27.0) and (5.1, 28.05) into the room, from 1 m inside, from the far end back to the opening, along the pillar. It must feel like a photograph of a real empty floor of an office hotel, wide angle, a little too quiet. Compare with the film's corridor light for brightness and colour.

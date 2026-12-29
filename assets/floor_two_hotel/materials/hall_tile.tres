@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" format=4]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_hall_tile.gdshader" id="1_nuec7"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_cement.res" id="2_lidal"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_film.res" id="3_effbw"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_glaze.res" id="4_n6eqj"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_nuec7")
+shader_parameter/t_hall_glaze = ExtResource("4_n6eqj")
+shader_parameter/t_hall_film = ExtResource("3_effbw")
+shader_parameter/t_hall_cement = ExtResource("2_lidal")
+shader_parameter/soil = PackedVector4Array(0.1, 99, 0, 0, 0.1, 1, 0, 0, -9, 1, 0, 0, -9, 99, 0, 0, -9, 99, 0, 0, -9, 99, 0, 0, -9, 99, 0, 0, -9, 99, 0, 0)

@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_door_steel.gdshader" id="1_riuke"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/door_brush.res" id="2_k2boq"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_riuke")
+shader_parameter/t_door_brush = ExtResource("2_k2boq")

@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_hall_cap.gdshader" id="1_bmwq0"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_cement.res" id="2_gr4so"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_cement_sloper.res" id="3_vhnw2"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_concrete_colour.res" id="4_fot3h"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_concrete_height_sloper.res" id="5_bj3rl"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_film.res" id="6_gc6xv"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_bmwq0")
+shader_parameter/t_hall_concrete_colour = ExtResource("4_fot3h")
+shader_parameter/t_hall_cement = ExtResource("2_gr4so")
+shader_parameter/t_hall_film = ExtResource("6_gc6xv")
+shader_parameter/t_hall_concrete_height_sloper = ExtResource("5_bj3rl")
+shader_parameter/k_hall_concrete_height_sloper = 554.845458985375
+shader_parameter/t_hall_cement_sloper = ExtResource("3_vhnw2")
+shader_parameter/k_hall_cement_sloper = 259.68673706154686

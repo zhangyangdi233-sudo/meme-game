@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_sash_metal.gdshader" id="1_krhg7"]
+[ext_resource type="Texture2D" path="res://assets/floor_two_hotel/textures/sash_marks.png" id="2_f6m7x"]
+[ext_resource type="Texture2D" path="res://assets/floor_two_hotel/textures/sash_metal.png" id="3_bidxd"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/sash_metal_normal.res" id="4_5v8ph"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_krhg7")
+shader_parameter/t_sash_metal = ExtResource("3_bidxd")
+shader_parameter/t_sash_marks = ExtResource("2_f6m7x")
+shader_parameter/t_sash_metal_normal = ExtResource("4_5v8ph")

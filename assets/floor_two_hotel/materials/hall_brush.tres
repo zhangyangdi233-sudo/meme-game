@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_plain.gdshader" id="1_sxk7x"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_sxk7x")
+shader_parameter/paint = Vector3(0.012, 0.0115, 0.011)
+shader_parameter/paint_metal = 0.0
+shader_parameter/paint_rough = 0.95
+shader_parameter/paint_f0 = 0.016

@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_room_cotton.gdshader" id="1_1ndiu"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/cotton_height_sloper.res" id="2_fjwu6"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_1ndiu")
+shader_parameter/t_cotton_height_sloper = ExtResource("2_fjwu6")
+shader_parameter/k_cotton_height_sloper = 120.18247985939844

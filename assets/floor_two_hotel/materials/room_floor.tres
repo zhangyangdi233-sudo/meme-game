@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_room_floor.gdshader" id="1_4t81v"]
+[ext_resource type="Texture2D" path="res://assets/floor_two_hotel/textures/floor.png" id="2_xoghg"]
+[ext_resource type="Texture2D" path="res://assets/floor_two_hotel/textures/floor_rough.png" id="3_louwc"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_4t81v")
+shader_parameter/t_floor = ExtResource("2_xoghg")
+shader_parameter/t_floor_rough = ExtResource("3_louwc")

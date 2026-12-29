@@ -1,0 +1,7 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_room_runner.gdshader" id="1_ot1tl"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ot1tl")

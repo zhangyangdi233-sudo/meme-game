@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_hall_rail.gdshader" id="1_akk3g"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_film.res" id="2_dk34e"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/hall_steel.res" id="3_1tgfo"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_akk3g")
+shader_parameter/t_hall_steel = ExtResource("3_1tgfo")
+shader_parameter/t_hall_film = ExtResource("2_dk34e")

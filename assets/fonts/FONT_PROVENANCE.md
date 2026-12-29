@@ -6,6 +6,7 @@
 | `RobotoCondensed-VariableFont_wght.ttf` | Roboto Condensed(可变字重,游戏内取 Bold 700) | Christian Robertson / The Roboto Project Authors | SIL Open Font License 1.1(全文见 `RobotoCondensed-OFL.txt`) | 英文时的 Dialog 与「hold to restart」提示 |
 | `NotoSansSC-Medium.otf` | Noto Sans SC Medium | Google / Adobe(Noto CJK,源自 Source Han Sans) | SIL Open Font License 1.1(全文见 `NotoSansCJK-OFL.txt`) | 简体中文时的 Dialog 与「长按重新开始」提示 |
 | `NotoSansJP-Medium.otf` | Noto Sans JP Medium | Google / Adobe(Noto CJK,源自 Source Han Sans) | SIL Open Font License 1.1(全文见 `NotoSansCJK-OFL.txt`) | 日文时的 Dialog 与重新开始提示 |
+| `ScanlineWide.ttf` | Scanline Wide(改自 Montserrat) | The Montserrat Project Authors(字体内嵌声明) | SIL Open Font License 1.1(全文见 `ScanlineWide-OFL.txt`) | 结尾标题卡「APHASiA」 |
 
 ## 点阵字体
 

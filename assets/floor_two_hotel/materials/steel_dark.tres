@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_steel_dark.gdshader" id="1_1jmcy"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/metal_normal.res" id="2_yktvl"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/metal_rough.res" id="3_5w5e4"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_1jmcy")
+shader_parameter/t_metal_rough = ExtResource("3_5w5e4")
+shader_parameter/t_metal_normal = ExtResource("2_yktvl")

@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_sign_exit_face.gdshader" id="1_qm5tr"]
+[ext_resource type="Texture2D" path="res://assets/floor_two_hotel/textures/exit_face.png" id="2_8scvt"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_qm5tr")
+shader_parameter/t_exit_face = ExtResource("2_8scvt")

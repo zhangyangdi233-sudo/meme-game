@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_room_skirting.gdshader" id="1_mm1ic"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/wall_skirting.res" id="2_hcx1d"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_mm1ic")
+shader_parameter/t_wall_skirting = ExtResource("2_hcx1d")

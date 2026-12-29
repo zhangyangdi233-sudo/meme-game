@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_hydrant_call.gdshader" id="1_d8k7w"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/call_face.res" id="2_k5bw4"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_d8k7w")
+shader_parameter/t_call_face = ExtResource("2_k5bw4")

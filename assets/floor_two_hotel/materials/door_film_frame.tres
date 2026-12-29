@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_door_film_frame.gdshader" id="1_icfc0"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/door_film_fine.res" id="2_qky0c"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/door_film_normal.res" id="3_4dmnf"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/door_film_tone.res" id="4_7w383"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/door_wear_foot.res" id="5_iypu2"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_icfc0")
+shader_parameter/t_door_wear_foot = ExtResource("5_iypu2")
+shader_parameter/t_door_film_tone = ExtResource("4_7w383")
+shader_parameter/t_door_film_fine = ExtResource("2_qky0c")
+shader_parameter/t_door_film_normal = ExtResource("3_4dmnf")

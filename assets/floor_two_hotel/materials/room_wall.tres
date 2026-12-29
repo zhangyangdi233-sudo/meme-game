@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_room_wall.gdshader" id="1_ew8mc"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/wall_board.res" id="2_sg75y"]
+[ext_resource type="Texture2D" path="res://assets/floor_two_hotel/textures/wall_marks.png" id="3_w6s5k"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/wall_paper.res" id="4_h88in"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ew8mc")
+shader_parameter/t_wall_paper = ExtResource("4_h88in")
+shader_parameter/t_wall_board = ExtResource("2_sg75y")
+shader_parameter/t_wall_marks = ExtResource("3_w6s5k")

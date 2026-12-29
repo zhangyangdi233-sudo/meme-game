@@ -1,0 +1,15 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_carpet.gdshader" id="1_kxmyw"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/carpet_colour.res" id="2_1ggi4"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/carpet_normal.res" id="3_q13u8"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/pile_height.res" id="4_ohdev"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/pile_look.res" id="5_itnom"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_kxmyw")
+shader_parameter/t_carpet_colour = ExtResource("2_1ggi4")
+shader_parameter/t_carpet_normal = ExtResource("3_q13u8")
+shader_parameter/t_pile_look = ExtResource("5_itnom")
+shader_parameter/t_pile_height = ExtResource("4_ohdev")

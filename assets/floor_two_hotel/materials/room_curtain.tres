@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_room_curtain.gdshader" id="1_8726v"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/curtain2_figure.res" id="2_irh4h"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/curtain2_folds.res" id="3_vmkg8"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/curtain2_ground.res" id="4_axgtj"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/curtain2_jacquard.res" id="5_80bib"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/curtain2_panel.res" id="6_wq557"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/curtain2_slub.res" id="7_ibo81"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_8726v")
+shader_parameter/t_curtain2_jacquard = ExtResource("5_80bib")
+shader_parameter/t_curtain2_ground = ExtResource("4_axgtj")
+shader_parameter/t_curtain2_figure = ExtResource("2_irh4h")
+shader_parameter/t_curtain2_panel = ExtResource("6_wq557")
+shader_parameter/t_curtain2_folds = ExtResource("3_vmkg8")
+shader_parameter/t_curtain2_slub = ExtResource("7_ibo81")

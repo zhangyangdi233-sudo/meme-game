@@ -1,0 +1,11 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://shaders/hotel/hotel_wall_steel.gdshader" id="1_g1t7j"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/paint_normal.res" id="2_vq6iw"]
+[ext_resource type="Texture2D" path="res://assets/floor_two/real/pictures/paint_vary.res" id="3_q5irq"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_g1t7j")
+shader_parameter/t_paint_vary = ExtResource("3_q5irq")
+shader_parameter/t_paint_normal = ExtResource("2_vq6iw")

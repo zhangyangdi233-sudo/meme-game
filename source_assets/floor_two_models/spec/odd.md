@@ -1,0 +1,21 @@
+# RESUMED 26 Dec 13:35 (read this first)
+The work on this part was interrupted, not finished. Read ref/<part>/notes.md and look at the newest pictures in shots/<part>/ before anything else, keep what is good, finish what is open, then report. Do not start over.
+Open: the near views in the light (each oddity from about 1.2 m), repairs, check.sh in both states, then report. Whatever cannot be finished well is left out and named.
+
+# Part "odd": ordinary parts of the hotel in places where they make no sense (pieces/odd.py)
+
+Everything into piece "maze" unless another name is given; both states the same. Each thing replaces the closed side of a crossing (`s.own_end`) and is made of the hotel's real doors, frames, paper, carpet, lamps, so that it looks as if it had always been there.
+1. **The raised door**, crossing (6,0), east side (wall x = 31.4, middle y 2.55), a dead end seen from 5 m: an ordinary room door whose threshold is 0.95 m above the carpet. Paper and skirting run on below it; the ceiling cuts it off: one sees its lower 1.23 m with the frame, a hand's breadth of its own carpet in the reveal, the lever handle just
+   below the ceiling. No number visible.
+2. **The sunk door**, crossing (1,7), north side (y 39.05, x 5.1): on the main way, straight ahead for 5 m past a row of fire cabinets: an ordinary room door, sunk 0.95 m into the floor: its number plate (1010) is at knee height, its lever handle just above the carpet, the frame's head at 1.13 m; the carpet runs up to it and is cut in neatly
+   round frame and handle; above it paper as if nothing were wrong.
+3. **The thin door**, crossing (-3,5), east side (x -14.5, y 28.05), straight ahead on the main way: a complete room door 0.28 m wide and of normal height: frame, leaf, normal lever handle that nearly fills it, number plate 1010 at its normal size, spy hole.
+4. **The stairs into the ceiling**, crossing (-3,6), north side (y 33.95, x -15.3), straight ahead on the main way: the corridor goes on 0.5 m as a niche of its own width, then carpeted stairs (nosings of brass or steel, papered walls, a hand rail on the right, ends in a rosette) rise 12 or 13 steps and run straight into the flat
+   ceiling, which knows nothing of them; one downlight over the lower steps. In front of them, at y = 33.95, a closed folding steel grille from wall to wall (the kind that shuts a stair at night), locked with a small flush lock. Up to y 36.5 is free behind the wall. `with s.cell_of("n-3,6")`.
+5. **The mirror**, crossing (-1,4), south side (y 22.15, x -5.1): a tall hotel mirror, 0.62 x 1.70 m glass, its lower edge at z 0.32, 25 mm deep plain dark wood frame, tight to the papered wall, four mirror clips or a shadow gap; seen when one comes from the north and goes left. The glass is a piece of its own, "maze_mirror": one flat quad
+   (material "od_mirror"), NEW_PIECES; I render in it what a mirror shows, but not the player.
+6. **The piece of ceiling on the wall**, crossing (2,4), south side (y 22.15, x 10.2), a dead end: the hotel's coffered ceiling module (navy tray, cornice, two downlights, the smoke detector) mounted upright as the end wall, cut off at the carpet and at the real ceiling; one of its downlights burns and shines level along the corridor.
+7. **The wall of switches**, crossing (-5,6), north side (y 33.95, x -25.5), a dead end: the same beige Japanese rocker switch plate (one to four gangs, brown edges, tiny green position lamps on a few) about 45 times, in rows that begin tidily and end irregular, from the skirting up to the ceiling; screws straight, paper cut neatly.
+8. **The window that looks inside**, crossing (-1,6), south side (y 32.35, x -5.1): the hotel's corridor window (as in props_signs.py: frame, sill, curtains drawn back; copy its makers) without rain or city: behind the glass, 0.75 m away, lies another corridor of this hotel, seen across: its papered wall, skirting, carpet, a room door exactly opposite with
+   the number 1010, a burning downlight above. x -5.9 ... -4.3 and y 31.0 ... 32.35 are free for it. Clear glass: material "od_pane".
+Views from where the player first sees each (3-5 m) and from 1 m. Judge every one: would a hotel builder have built it exactly like this, only here? check.sh must show closed walls and a free way.
