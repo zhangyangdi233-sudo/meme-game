@@ -50,9 +50,11 @@ func _test_the_lesson_takes_a_stray_word_out(game_root) -> void:
 	await process_frame
 	var game = game_root.game
 	var teaching: Array = LessonScript.teaching_units(RoomContentScript.room(1), "zh")
-	for unit: String in teaching + [STRAY]:
+	for unit: String in teaching:
 		_assert_true(bool(game.pick_social_char(_post_offering(unit), unit, "zh").get("picked", false)), "setup should pick up %s" % unit)
-	_assert_true(game.free_sentence_place(STRAY, "zh"), "setup should place a word that is not the lesson's, as the phone lets the player")
+	# The demo's round one drops the lesson's words alone (2026-12-16); a run saved before that can hold others.
+	game.free_sentence_units = [STRAY]
+	_assert_eq(game.free_sentence_units, [STRAY], "setup should have a word that is not the lesson's in the sentence")
 	var adapter = game_root._reality_scene_adapter
 	adapter.player.position = adapter.chapter_terminal_position() + Vector3(0.0, 0.02, 0.0)
 	adapter.player.velocity = Vector3.ZERO

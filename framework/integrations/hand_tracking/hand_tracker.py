@@ -191,6 +191,17 @@ def _is_phone_camera(device: dict[str, Any]) -> bool:
     return any(marker in identity for marker in ("iphone", "ipad", "continuity"))
 
 
+def _in_opencv_index_order(devices: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """OpenCV's AVFoundation backend numbers cameras by sorting their uniqueID strings
+    (cap_avfoundation_mac.mm), not in system_profiler's order. A Continuity Camera's random
+    UUID can sort before the built-in camera's, so profiler slot 0 (the Mac) would open the
+    iPhone. Sort the same way; without every unique id the order cannot be matched, so keep it."""
+    unique_ids = [str(device.get("spcamera_unique-id", "")) for device in devices]
+    if not all(unique_ids):
+        return devices
+    return sorted(devices, key=lambda device: str(device.get("spcamera_unique-id", "")))
+
+
 def _camera_candidates(source: str, requested_index: int) -> list[int]:
     if source == "phone":
         forced_phone_index = os.environ.get("BABEL_PHONE_CAMERA_INDEX", "").strip()
@@ -201,7 +212,7 @@ def _camera_candidates(source: str, requested_index: int) -> list[int]:
                 parsed_index = -1
             if parsed_index >= 0:
                 return [parsed_index]
-    devices = _macos_camera_devices()
+    devices = _in_opencv_index_order(_macos_camera_devices())
     if sys.platform == "darwin":
         if devices:
             matching = [

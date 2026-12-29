@@ -13,6 +13,7 @@ extends Node
 const ServiceRegistryScript = preload("res://framework/service_registry.gd")
 const ServiceKeysScript = preload("res://scripts/service_keys.gd")
 const CrtLessonScript = preload("res://scripts/game/crt_lesson.gd")
+const BreathingTextEffectScript = preload("res://scripts/ui/breathing_text_effect.gd")
 const LanguageMaterialScript = preload("res://scripts/game/language_material.gd")
 const MemeGameStateScript = preload("res://scripts/meme_game_state.gd")
 const PropertyKeysScript = preload("res://scripts/property_keys.gd")
@@ -41,6 +42,8 @@ const SOCIAL_WINDOW_LEFT := -835.0
 const SOCIAL_WINDOW_TOP := 18.0
 const SOCIAL_WINDOW_RIGHT := -397.0
 const SOCIAL_WINDOW_BOTTOM := 910.0
+## How long the open post takes to slide to a word the lesson lights below its pane.
+const LIT_SLIDE_SECONDS := 0.5
 
 var _app_window: PanelContainer
 var _app_body: VBoxContainer
@@ -70,6 +73,7 @@ var _painted_published: Array = []
 ## Round one's CRT lesson's words and the ones of them still to pick, while it marks the open post (empty otherwise).
 var _lesson_teaching: Array = []
 var _lesson_lit: Array = []
+var _lit_slide: Tween
 var _watch: PropertyWatchScript = PropertyWatchScript.new(self, {
 	PropertyKeysScript.SOCIAL_FOLLOWED_HANDLES: _on_followed,
 	PropertyKeysScript.SOCIAL_LIKED_POST_IDS: _on_liked,
@@ -140,6 +144,34 @@ func set_lesson_marking(teaching: Array, lit: Array) -> void:
 	if _rendered and is_detail_open():
 		render_companion()
 		_theme_window(_detail_window)
+		_bring_lit_word_into_view()
+
+
+## A word the lesson asks for can stand further down the open post than its pane reaches, where nobody would look for
+## it: the pane then slides down to it by itself. Once for each change of the words; after that the player scrolls.
+func _bring_lit_word_into_view() -> void:
+	if _lit_slide != null:
+		_lit_slide.kill()
+	if _lesson_lit.is_empty() or not is_inside_tree():
+		return
+	var scroll := _detail_body.get_parent() as ScrollContainer
+	# The post just painted is laid out by the end of this frame and the pane's reach after it by the end of the next.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not is_instance_valid(scroll) or not is_detail_open() or not scroll.is_visible_in_tree():
+		return
+	for node in _detail_body.find_children("*", "RichTextLabel", true, false):
+		var label := node as RichTextLabel
+		if label.is_queued_for_deletion() or "[%s]" % CrtLessonScript.LIT_TAG not in label.text:
+			continue
+		var pane := scroll.get_global_rect()
+		var line := label.get_global_rect()
+		if line.position.y >= pane.position.y and line.end.y <= pane.end.y:
+			return
+		var to := scroll.scroll_vertical + int(line.get_center().y - pane.get_center().y)
+		_lit_slide = create_tween()
+		_lit_slide.tween_property(scroll, "scroll_vertical", maxi(to, 0), LIT_SLIDE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
 
 
 ## Opens one post beside the feed and tells the host which one.
@@ -1026,6 +1058,9 @@ func _make_pickup_rich_text(node_name: String, source_text: String, post_id: Str
 	var bbcode := source_text
 	if not _lesson_teaching.is_empty():
 		var lesson_locale := _source.current_locale()
+		var breathing := BreathingTextEffectScript.new()
+		breathing.font_size = rich.get_theme_font_size("normal_font_size")
+		rich.install_effect(breathing)
 		bbcode = CrtLessonScript.lesson_bbcode(source_text, lesson_locale, _lesson_lit, MemeGameStateScript.char_units_for_locale(_held_chars, lesson_locale), _lesson_teaching)
 	elif _source.language_material() != null:
 		var locale := _source.current_locale()

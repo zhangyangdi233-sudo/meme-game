@@ -29,7 +29,7 @@ func _init() -> void:
 	test_an_older_save_gets_what_its_progress_earned()
 	test_skipping_chapter_one_hands_over_the_phone_and_its_apps()
 	test_jumping_to_a_round_hands_over_what_earlier_rounds_earned()
-	test_the_fifth_exit_hands_over_the_phone_and_its_apps()
+	test_the_last_exit_hands_over_the_phone_and_its_apps()
 	if _failures.is_empty():
 		print("phone pickup tests passed")
 		quit(0)
@@ -181,7 +181,7 @@ func test_an_older_save_gets_what_its_progress_earned() -> void:
 	var cases := [
 		{"round": 1, "owned": false, "apps": []},
 		{"round": 2, "owned": true, "apps": StateScript.PHONE_APPS},
-		{"round": 4, "owned": true, "apps": StateScript.PHONE_APPS},
+		{"round": 3, "owned": true, "apps": StateScript.PHONE_APPS},
 	]
 	for case: Dictionary in cases:
 		var game: MemeGameState = _basement_game(int(case["round"]))
@@ -220,12 +220,12 @@ func test_jumping_to_a_round_hands_over_what_earlier_rounds_earned() -> void:
 	_assert_eq(game.unlocked_apps, [], "jumping back to round one should lock the apps again")
 
 
-func test_the_fifth_exit_hands_over_the_phone_and_its_apps() -> void:
+func test_the_last_exit_hands_over_the_phone_and_its_apps() -> void:
 	var game: MemeGameState = _basement_game(1)
-	game.jump_to_basement_round(5)
+	game.jump_to_basement_round(ProgressScript.BASEMENT_ROUND_COUNT)
 	var way_out := _deliver(game)
 	game.phone_owned = false
-	_assert_true(game.leave_basement_round(way_out), "the fifth exit should be left through")
+	_assert_true(game.leave_basement_round(way_out), "the last exit should be left through")
 	_assert_true(game.phone_owned, "the passage should be walked with the phone")
 	_assert_eq(game.unlocked_apps, StateScript.PHONE_APPS, "the passage should have the phone's apps")
 	var restored := StateScript.new()

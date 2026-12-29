@@ -1,7 +1,8 @@
 extends SceneTree
-## #127 / #142 Q1: in the main scene the X-ray works from the start without a camera: holding X tints the view. Round
-## five hides a way out at its clock: holding X in reach of the clock makes it the exit, with no post, and F there
-## leaves for the passage. Holding X anywhere else, or at round four's clock, opens nothing.
+## #127 / #142 Q1: in the main scene the X-ray works without a camera, in round two (planner, 2026-12-17):
+## holding X tints the view there. Round
+## two hides a way out at its clock: holding X in reach of the clock makes it the exit, with no post, and F there
+## leaves for round three. Holding X anywhere else, or at round three's clock, opens nothing.
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
 const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
@@ -42,15 +43,15 @@ func _run() -> void:
 	game_root.new_game()
 	await process_frame
 	await _test_x_tints_the_view_without_a_camera(game_root)
-	await _test_round_four_hides_nothing_at_its_clock(game_root)
+	await _test_round_three_hides_nothing_at_its_clock(game_root)
 	await _test_away_from_the_clock_the_xray_opens_nothing(game_root)
-	await _test_the_clock_seen_through_the_xray_leads_out_of_round_five(game_root)
+	await _test_the_clock_seen_through_the_xray_leads_out_of_round_two(game_root)
 	game_root.queue_free()
 	await process_frame
 
 
 func _test_x_tints_the_view_without_a_camera(game_root) -> void:
-	await _jump(game_root, 1)
+	await _jump(game_root, 2)
 	_assert_true(not game_root._camera_session.enabled, "the run should have no camera")
 	var tint := Harness.find_node_by_name(game_root, "XRayTint") as CanvasItem
 	_assert_true(tint != null and not tint.visible, "the X-ray tint should be hidden at first")
@@ -60,19 +61,26 @@ func _test_x_tints_the_view_without_a_camera(game_root) -> void:
 	Input.action_release("reality_xray")
 	await _frames(3)
 	_assert_true(tint != null and not tint.visible, "letting go of X should lift the tint")
+	for round_number: int in [1, 3]:
+		await _jump(game_root, round_number)
+		Input.action_press("reality_xray")
+		await _frames(3)
+		_assert_true(not tint.visible, "X should do nothing in round %d" % round_number)
+		Input.action_release("reality_xray")
+		await _frames(3)
 
 
-func _test_round_four_hides_nothing_at_its_clock(game_root) -> void:
-	await _jump(game_root, 4)
+func _test_round_three_hides_nothing_at_its_clock(game_root) -> void:
+	await _jump(game_root, 3)
 	await _stand_at(game_root, _clock_reach(game_root))
 	Input.action_press("reality_xray")
 	await _frames(3)
 	Input.action_release("reality_xray")
-	_assert_eq(game_root.game.basement_exits(), [], "round four's clock seen through the X-ray should open nothing")
+	_assert_eq(game_root.game.basement_exits(), [], "round three's clock seen through the X-ray should open nothing")
 
 
 func _test_away_from_the_clock_the_xray_opens_nothing(game_root) -> void:
-	await _jump(game_root, 5)
+	await _jump(game_root, 2)
 	var adapter = game_root._reality_scene_adapter
 	await _stand_at(game_root, adapter.chapter_exit_reaches("door")[0])
 	Input.action_press("reality_xray")
@@ -81,7 +89,7 @@ func _test_away_from_the_clock_the_xray_opens_nothing(game_root) -> void:
 	_assert_eq(game_root.game.basement_exits(), [], "the X-ray away from the clock should open nothing")
 
 
-func _test_the_clock_seen_through_the_xray_leads_out_of_round_five(game_root) -> void:
+func _test_the_clock_seen_through_the_xray_leads_out_of_round_two(game_root) -> void:
 	var adapter = game_root._reality_scene_adapter
 	await _stand_at(game_root, _clock_reach(game_root))
 	_assert_true(str(adapter.nearby_outcome().get("kind")) != "exit", "the clock should not answer as the exit unseen")
@@ -89,7 +97,7 @@ func _test_the_clock_seen_through_the_xray_leads_out_of_round_five(game_root) ->
 	await _frames(3)
 	Input.action_release("reality_xray")
 	await _frames(2)
-	_assert_eq(game_root.game.basement_exits(), ["clock"], "the clock seen through the X-ray should be round five's way out")
+	_assert_eq(game_root.game.basement_exits(), ["clock"], "the clock seen through the X-ray should be round two's way out")
 	_assert_eq(game_root.game.published_memes.size(), 0, "the X-ray way out should need no post")
 	_assert_eq(str(adapter.nearby_outcome().get("object")), "clock", "the clock should answer F once seen, with X let go")
 	_push_key(game_root, KEY_F)
@@ -100,7 +108,7 @@ func _test_the_clock_seen_through_the_xray_leads_out_of_round_five(game_root) ->
 			break
 		await process_frame
 	await _frames(2)
-	_assert_eq(str(game_root.game.chapter_one_progress.get("phase")), ProgressScript.PHASE_PASSAGE, "leaving by the clock should reach the passage")
+	_assert_eq(ProgressScript.round_of(game_root.game.chapter_one_progress), 3, "leaving by the clock should start round three")
 
 
 func _clock_reach(game_root) -> Vector3:

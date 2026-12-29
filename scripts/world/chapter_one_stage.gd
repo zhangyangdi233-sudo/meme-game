@@ -1,7 +1,7 @@
 class_name ChapterOneStage
 extends Node3D
 ## Chapter one's stage behind the Reality scene adapter: the opening (black water, a white door 29.5 m ahead and
-## the knock behind it), the passage between levels (the same water and door, no knock, walked into) or one basement
+## the knock behind it; once the narration is read the door opens by itself on an elevator), the passage between levels (the same water and door, no knock, walked into) or one basement
 ## round (a room with the CRT terminal, the sealed door under the landing with the round's NPC behind it when its room
 ## has one, and the seven things a rule can make the way out: the exit door, the stairs, the TV, the tables, the chairs,
 ## the clock and the lamps), each from its imported model. The models bring their own walls and ground colliders; this
@@ -13,29 +13,76 @@ extends Node3D
 ## passed on a clock the adapter holds while the world is held, plays its cue, and the wall switch ends the ones it can.
 ## Round one's CRT focus cinematic is one of them: the room goes black but for the CRT under a spotlight until the
 ## player has clicked through the narrator's lines (`crt_focus`, read by the adapter for the look pose).
-## The run's seed decides what lies on the exit table and how round three's chairs scatter.
+## The run's seed decides what lies on the exit table and how the chairs lie after an outage (no round of the demo has one since the planner's 2026-12-17 cut).
 ## The adapter drives it; the knock finishing, the player walking out through the basement's open exit, the player
 ## walking into the passage's light and a room event starting are raised as game events for the state to record.
 
 const ChapterOneProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
 const CrtScreenScript = preload("res://scripts/world/crt_screen.gd")
 const BasementPortalScript = preload("res://scripts/world/basement_portal.gd")
+const DreamEndingScript = preload("res://scripts/world/dream_ending.gd")
 const GameEventBusScript = preload("res://scripts/ui/game_event_bus.gd")
 const GameEventsScript = preload("res://scripts/game_events.gd")
 const LanguageCorruptionContentScript = preload("res://scripts/narrative/language_corruption_content.gd")
 const BasementDecorScript = preload("res://scripts/game/basement_decor.gd")
 const NarrativeSessionCatalogScript = preload("res://scripts/game/narrative_session_catalog.gd")
+const ElevatorCarScript = preload("res://scripts/world/elevator_car.gd")
+const BasementRealScript = preload("res://scripts/world/basement_real.gd")
+const PrologueWaterScript = preload("res://scripts/world/prologue_water.gd")
 
 const OPENING_MODEL_PATH := "res://assets/chapter1/Opening_WhiteDoor_v2.glb"
 const BASEMENT_MODEL_PATH := "res://assets/chapter1/Basement_Loop_v3b.glb"
 const KNOCK_PATH := "res://assets/audio/sfx/opening_door_knock.ogg"
+## How long the knock is waited for, from its first moment (planner, 2026-12-17): the recording's last knock has just
+## fallen by then, and only its silence goes on.
+const KNOCK_SECONDS := 5.0
 ## How far ahead of the player the white door stands when the opening starts.
 const OPENING_WALK_DISTANCE := 29.5
+## Where the last round's portal puts the player who fixes it in the dream: walked in, they stand at its start.
+const DREAM_PORTAL_START := Vector3(0.0, 0.04, 1.2)
 ## The opening model's door: its hinge pivot and the closed leaf's center on the ground, in model space.
 const OPENING_DOOR_PIVOT := "OpeningDoorPivot"
 const OPENING_DOOR_LIGHT_PLANE := "OpeningDoor_LightPlane"
 const OPENING_DOOR_CENTER := Vector3(0.0, 0.0, -18.0)
-const OPENING_DOOR_OPEN_DEGREES := 90.0
+## The leaf swings toward the player, a little past square, so that nothing of it stands in the elevator behind it.
+const OPENING_DOOR_OPEN_DEGREES := -105.0
+## The leaf's collider in the pivot's space: the model gives the open door no body of its own.
+const OPENING_LEAF_SIZE := Vector3(1.1, 2.2, 0.06)
+const OPENING_LEAF_CENTER := Vector3(0.56, 1.1, 0.0)
+const OPENING_LEAF_CLEAR := 0.45
+## Once the door may open: the breath before the elevator's chime, the swing, and the share of it after which the light lets the
+## elevator through.
+const OPENING_DOOR_BEAT := 0.2
+const OPENING_DOOR_SECONDS := 2.2
+const OPENING_LIGHT_FADE_FROM := 0.35
+## The elevator's doorway stands at the back of the white door's frame.
+const ELEVATOR_POSITION := Vector3(0.0, 0.0, -18.105)
+## The floor the opening's ride goes to: the basement is the first.
+const ELEVATOR_FIRST_FLOOR := 1
+## Round one is reached by that ride: the car stands in the basement's entry at the top of the stairs, its doorway toward
+## the landing (+X) and its frame a hair proud of the wall's face, so that the elevator's doors stand in the doorway
+## itself. It takes the place of the entry's door and of the model's vestibule.
+const ELEVATOR_ROUND := 1
+const ELEVATOR_IN_BASEMENT := Vector3(-3.197, 2.7, -1.87)
+const ELEVATOR_IN_BASEMENT_YAW := 90.0
+## The last round is left by the elevator again (planner, 2026-12-16): the car stands behind the exit door, as at the
+## entry. Nobody sees it before the door is the way out; then it chimes and the leaf swings into the room, not out where
+## the car is, a little past square so that it lies along the casing.
+const EXIT_ELEVATOR_ROUND := ChapterOneProgressScript.BASEMENT_ROUND_COUNT
+const ELEVATOR_AT_EXIT := Vector3(-3.197, 0.0, -3.43)
+const EXIT_VESTIBULE_PARTS := ["Exit_VestibuleBack", "Exit_VestibuleCeiling", "Exit_VestibuleFloor", "Exit_VestibuleSide", "Exit_VestibuleSide_001"]
+const EXIT_LEAF_OPEN_DEGREES := -95.0
+const EXIT_LEAF_SECONDS := 2.2
+const VESTIBULE_PARTS := ["Entry_VestibuleBack", "Entry_VestibuleCeiling", "Entry_VestibuleFloor", "Entry_VestibuleSide", "Entry_VestibuleSide_001"]
+## The model's stairs stop 6 cm short of the west wall and its landing lies a carpet's thickness under the top tread:
+## the steps are widened to the wall, with as much paint beside the carpet there as at the railing, and the landing's
+## carpet comes up level with the tread, which tucks in under it.
+const STAIR_STEPS := 15
+const STAIR_WALL_X := -3.2
+const STAIR_CARPET_X := -3.155
+const STAIR_TOP_Y := 2.72
+const STAIR_TUCK := Vector2(0.02, 0.0006)
+const ELEVATOR_SHUT_SECONDS := 2.2
 ## How near the door's center the player has walked into its light in the passage.
 const PASSAGE_ENTER_DISTANCE := 1.2
 ## The opening model's 80 m ground, less a margin.
@@ -50,15 +97,22 @@ const BASEMENT_SPAWN_YAW := 180.0
 ## The lamp colour is the planner's pick on the look images of 2026-11-19 (yellow, a little cool, a little dimmer than
 ## the warm preview): linear (0.97, 0.91, 0.68), with the energies taken down by a twentieth to go with it.
 const BASEMENT_LIGHTS := {
-	"BasementMainLight": {"position": Vector3(0.3, 2.42, 1.5), "energy": 0.78, "range": 6.0},
-	"BasementRearLight": {"position": Vector3(0.0, 2.42, -3.4), "energy": 0.39, "range": 4.5},
+	"BasementMainLight": {"position": Vector3(0.3, 2.42, 1.5), "energy": 1.55, "range": 14.0},
+	"BasementRearLight": {"position": Vector3(0.0, 2.42, -3.4), "energy": 0.6, "range": 14.0},
 }
 const BASEMENT_LIGHT_COLOR := Color("fbf5d7")
-## How fast the lamps fall off: corners go dark on their own.
-const BASEMENT_LIGHT_ATTENUATION := 1.4
+## The lamps fall off as real ones do, with the square of the distance: bright under them, dark away from them
+## (planner, 2026-12-16). The baked light (`BasementReal`) counts on it, and on their range.
+const BASEMENT_LIGHT_ATTENUATION := 2.0
+## The globes are as wide as this: shadows soften away from what casts them.
+const BASEMENT_LIGHT_SIZE := 0.11
 const BASEMENT_AMBIENT_ENERGY := 0.12
 const BASEMENT_EXPOSURE := 0.9
 const BASEMENT_HAZE := 0.012
+## How much of the lamps' glow shows as the dirt on the lens (planner, 2026-12-16).
+const LENS_DIRT := 0.55
+const LENS_DIRT_MAP := preload("res://assets/chapter1/real/Real_LensDirt.png")
+const BASEMENT_GLOW := 0.35
 ## The lamp a room can light above the exit, just inside the wall over its doorway.
 const EXIT_LAMP_POSITION := Vector3(-3.13, 2.38, -3.43)
 const EXIT_LAMP_SIZE := Vector3(0.06, 0.1, 0.4)
@@ -78,6 +132,8 @@ const BASEMENT_DOOR_OPEN_DEGREES := 90.0
 const BASEMENT_DOOR_SECONDS := 1.2
 ## The entry shuts once the player is past this depth down the stairs (the model's EntrySealTrigger).
 const ENTRY_SEAL_Z := -1.22
+## With the player this near the exit's doorway the door does not shut on them.
+const DOORWAY_CLEAR := 1.1
 ## The exit's doorway on the floor, and how far past the wall the player has walked out.
 const EXIT_DOORWAY := Vector3(-3.2, 0.0, -3.43)
 const EXIT_DOORWAY_HALF_WIDTH := 0.53
@@ -86,7 +142,7 @@ const EXIT_WALKED_OUT_X := -3.45
 ## strips of tape over it. Taped shut, it never opens and answers no F of its own; the stair stringer's collider holds
 ## the player out from under the landing.
 const SEALED_DOOR_TAPE_NODE := "StairCloset_Tape"
-## Round five tears the longest strips off (`torn_tape`, #120 Q4-3); the first few of them hang from their top end.
+## Round two tears the longest strips off (`torn_tape`, #120 Q4-3); the first few of them hang from their top end.
 const TORN_STRIPS := 4
 const PEELED_STRIPS := 3
 const PEELED_LENGTH := 0.42
@@ -159,7 +215,8 @@ const MODEL_LAMP_GLOBES := ["Main_OpalGlobe", "Rear_OpalGlobe"]
 ## The CRT's green light is kept, at the room's scale: the one cold light in the room. An outage leaves it on.
 const MODEL_CRT_LIGHT := "CRT_Green_PointLight"
 const CRT_LIGHT_ENERGY := 0.42
-const CRT_LIGHT_RANGE := 2.4
+const CRT_LIGHT_RANGE := 6.0
+const CRT_LIGHT_HAZE := 0.12
 const CRT_LIGHT_COLOR := Color("3fff59")
 const DARK_GLOBE_COLOR := Color(0.2, 0.22, 0.18)
 ## How much of the ambient light an outage leaves, so the CRT's green still finds the room.
@@ -167,13 +224,13 @@ const DARK_AMBIENT_SHARE := 0.12
 ## The wall switch by the foot of the stairs, and where the player stands to press it.
 const SWITCH_NODE := "Prop_LightSwitch"
 const SWITCH_REACH_OFFSET := Vector3(0.6, 0.0, 0.0)
-## The room's middle, where round five's screens turn (#114): within this far of it on the floor.
+## The room's middle, where round two's screens turn (#114): within this far of it on the floor.
 const ROOM_CENTER := Vector3(0.0, 0.0, 0.0)
 const ROOM_CENTER_RADIUS := 0.65
 const ROOM_FLOOR_HEIGHT := 0.8
 ## A whisper flickers the lamps off on these beats (11 a second).
 const FLICKER_BEATS := 11.0
-## Round five's screens: black first, then red.
+## Round two's screens: black first, then red.
 const SIGNAL_BLACK_SECONDS := 2.0
 const SIGNAL_RED := Color(1.0, 0.0, 0.0)
 const NO_SIGNAL := Color(0.0, 0.0, 0.0, 0.0)
@@ -182,14 +239,14 @@ const STATIC_PATH := "res://assets/audio/sfx/tv_static_diarchangeli.ogg"
 ## The lamps' hum, made here: a mains buzz, as loud as the room's `hum` times this.
 const HUM_GAIN := 0.3
 const HUM_RATE := 22050
-## Round four's wall of clocks, near the CRT on the wall behind it: columns and rows from its lower left, facing the room.
+## The last round's wall of clocks, near the CRT on the wall behind it: columns and rows from its lower left, facing the room.
 const CLOCK_WALL_ORIGIN := Vector3(-1.0, 1.45, 4.16)
 const CLOCK_WALL_STEP := Vector2(0.48, 0.45)
 const CLOCK_WALL_SIZE := Vector2i(6, 3)
 const CLOCK_WALL_RADIUS := 0.17
 ## How far in front of a clock the player stands to use it.
 const CLOCK_REACH := 0.6
-## Round five's sunken screens: where each stands, its yaw and its tilt (radians), in the model's space; four sit in
+## Round two's sunken screens: where each stands, its yaw and its tilt (radians), in the model's space; four sit in
 ## the walls. Clear of the room's middle, the stairs and the way to the exit: the screens are solid (planner,
 ## 2026-11-20), so the third stands a little off the way to the partition's opening, the fourth leaves the way from the
 ## stairs open under the screen in the front wall, and the two of the rear room stand against its back wall, where the
@@ -213,15 +270,15 @@ const SUNKEN_CRTS := [
 ## the old box screens had theirs, in front of each stand point.
 const SUNKEN_CRT_MODEL := "Prop_CRT_TV"
 const SUNKEN_CRT_OFFSET := Vector3(0.0, 0.04, -0.05)
-## Round five's screens all play one looping recording, each from its own place in it (the old version's fifth visit,
+## Round two's screens all play one looping recording, each from its own place in it (the old version's fifth visit,
 ## restored by the planner on 2026-11-20): one muted player per screen, drawn into a small viewport its glass shows.
 ## The console's CRT plays the last place, and gives its glass to the terminal while the player uses it.
 const CRT_LOOP_PATH := "res://assets/video/basement_crt_loop.ogv"
 const CRT_LOOP_SIZE := Vector2i(384, 288)
 const CRT_LOOP_STAGGER := 1.73
-## The model's chair colliders, which give way with their chairs while round three's pile lies in their stead.
+## The model's chair colliders, which give way with their chairs while the outage's pile lies in their stead.
 const CHAIR_COLLIDERS := ["PropCollision_WindsorA", "PropCollision_WindsorB"]
-## Round three's pile is solid (planner, 2026-11-20), so it is laid to leave the room walkable (`BasementDecor`): what
+## The outage's pile is solid (planner, 2026-11-20), so it is laid to leave the room walkable (`BasementDecor`): what
 ## stands on the floor is every collider that reaches into this height band, and the player must still get this near
 ## each exit object's place (the adapter answers from 1 m) and this near the CRT and the wall switch (it answers from
 ## 0.9 m), starting this near the foot of the stairs. No chair lies where the player stands to press the switch.
@@ -258,6 +315,8 @@ const CRT_FOCUS_TURN_SECONDS := 0.8
 const CRT_FOCUS_RETURN_SECONDS := 0.65
 const CRT_FOCUS_SPOT_ENERGY := 9.0
 const CRT_FOCUS_SPOT_RANGE := 4.0
+## Its spotlight is strong for the cabinet's pale plastic; the lens is stopped down to keep it from burning out.
+const CRT_FOCUS_EXPOSURE := 0.55
 const CRT_FOCUS_SPOT_ANGLE := 48.0
 ## The spotlight stands this far above the glass's middle and this far in front of it, aimed at it.
 const CRT_FOCUS_SPOT_RISE := 1.25
@@ -276,6 +335,7 @@ var _door_pivot: Node3D
 var _crt_screen: CrtScreen
 var _knock: AudioStreamPlayer3D
 var _knock_started := false
+var _knock_clock := 0.0
 var _knock_reported := false
 var _paused := false
 var _round := 0
@@ -302,8 +362,19 @@ var _exit_ratio := 0.0
 var _exit_target := 0.0
 var _exit_reported := false
 var _passage_reported := false
+var _elevator: ElevatorCar
+var _arriving: ElevatorCar
+## How much of the basement reaches the player: it comes in with the opening doors of the elevator they ride.
+var _level_open := 1.0
+var _elevator_reported := false
+## The white door may open (the narration read, the knock heard), and the seconds since.
+var _opening_ready := false
+var _opening_time := 0.0
+var _light_plane_material: StandardMaterial3D
+var _leaf_body: StaticBody3D
 var _phone: MeshInstance3D
 var _environment: Environment
+var _water: PrologueWater
 var _room_state: Dictionary = {}
 ## Room object names (`RoomContent.OBJECTS`) to what shows them.
 var _room_objects: Dictionary = {}
@@ -314,31 +385,37 @@ var _exit_points: Dictionary = {}
 var _lamps: Array[Dictionary] = []
 var _globes: Array[MeshInstance3D] = []
 var _dark_globe: StandardMaterial3D
+## What words said about the lamps (`BasementWords`): the lamp's number -> how bright (1 as it is, 0 out) and its colour.
+var _word_lamps := {}
+var _word_screen_off := false
+var _word_exit := Vector3.ZERO
+var _words_rule := false
+var _player_at := Vector3.ZERO
 var _crt_light: Light3D
 var _hum: AudioStreamPlayer
 var _whisper: AudioStreamPlayer
 var _static: AudioStreamPlayer
 var _switch: Node3D
-## The model's chairs, which round three's scattered pile replaces once its light is back, with their colliders; the
+## The model's chairs, which the outage's scattered pile replaces once its light is back, with their colliders; the
 ## pile's own solid boxes.
 var _chairs: Array[Node3D] = []
 var _chair_bodies: Array[StaticBody3D] = []
 var _pile_bodies: Array[StaticBody3D] = []
-## The model's tape over the sealed door, which round five's torn tape replaces.
+## The model's tape over the sealed door, which round two's torn tape replaces.
 var _sealed_tape: MeshInstance3D
 ## What only the X-ray shows, and whether it looks now.
 var _xray_nodes: Array[Node3D] = []
 var _xray_looking := false
 ## The basement's portal (`BasementPortal`), built the first time the X-ray looks through its frame.
 var _portal: BasementPortal
-## Round five's sunken screens' glass, their solid boxes and red lights, the one flat colour their glass shows as a
+## Round two's sunken screens' glass, their solid boxes and red lights, the one flat colour their glass shows as a
 ## signal, and the colour every screen shows now (none: their own).
 var _sunken_glass: Array[MeshInstance3D] = []
 var _sunken_bodies: Array[StaticBody3D] = []
 var _sunken_signal: StandardMaterial3D
 var _red_lights: Array[OmniLight3D] = []
 var _screen_color := NO_SIGNAL
-## Round five's recording: each screen's player and the material that shows it, in the order of `_sunken_glass` with the
+## Round two's recording: each screen's player and the material that shows it, in the order of `_sunken_glass` with the
 ## console's CRT last, and whether they play now.
 var _loop_players: Array[VideoStreamPlayer] = []
 var _loop_materials: Array[ShaderMaterial] = []
@@ -378,9 +455,11 @@ var _focus_hidden_lights: Array[Light3D] = []
 
 ## Builds the stage for one chapter phase (`ChapterOneProgress.PHASE_OPENING`, `PHASE_PASSAGE` or `PHASE_BASEMENT`); a basement is
 ## built for its round, with that round's NPC behind the sealed door unless `npc_stands` is false, and the phone on the
-## table while nobody owns it.
-func build(stage_phase: String, round_number: int = 0, phone_on_table: bool = false, npc_stands: bool = true) -> bool:
+## table while nobody owns it. `arriving` is the elevator the player rides in with, taken out of the stage they left
+## (`release_elevator`).
+func build(stage_phase: String, round_number: int = 0, phone_on_table: bool = false, npc_stands: bool = true, arriving: ElevatorCar = null) -> bool:
 	phase = stage_phase
+	_arriving = arriving
 	_round = round_number
 	if phase == ChapterOneProgressScript.PHASE_OPENING:
 		return _build_opening()
@@ -427,7 +506,7 @@ func door_position() -> Vector3:
 func interactable_actors() -> Array[Area3D]:
 	var actors: Array[Area3D] = []
 	var bang := _door_bang_event()
-	# A door banged once (round four) answers only after the bang (planner, 2026-11-20), once it is over: nobody talks
+	# A door that is banged once answers only after the bang (planner, 2026-11-20), once it is over: nobody talks
 	# through a door that is still being hit.
 	if _npc != null and (bang.is_empty() or (bang.get("id") in _started_ids and not _playing.has(bang.get("id")))):
 		actors.append(_npc)
@@ -461,9 +540,58 @@ func exit_position() -> Vector3:
 	return EXIT_DOORWAY if _exit_door != null else Vector3.ZERO
 
 
+## Seams for the words of floor one (`BasementWords`): a part of the room's model or one of the room's objects by name,
+## null where this round has none.
+func room_part(part_name: String) -> Node3D:
+	if phase != ChapterOneProgressScript.PHASE_BASEMENT:
+		return null
+	if _room_objects.has(part_name):
+		return _room_objects[part_name]
+	var own := get_node_or_null(part_name) as Node3D
+	return own if own != null else (_model.find_child(part_name, true, false) as Node3D if _model != null else null)
+
+
+## The door of this round is walked through into the elevator behind it; elsewhere the player leaves from in front of it.
+func exit_is_walked_into() -> bool:
+	return _has_exit_elevator()
+
+
+## The round's exits are what words make them: the door shuts again when it is one no longer.
+func follow_words() -> void:
+	_words_rule = true
+
+
+## How a lamp burns by what was said: 1 as the room has it, 0 out; white leaves its own colour.
+func set_word_lamp(index: int, brightness: float, colour := Color.WHITE) -> void:
+	if index < 0 or index >= _lamps.size():
+		return
+	_word_lamps[index] = {"brightness": brightness, "colour": colour}
+	_refresh_room()
+
+
+func word_lights() -> Array[Light3D]:
+	var lights: Array[Light3D] = []
+	for lamp in _lamps:
+		lights.append(lamp["light"])
+	return lights
+
+
+func set_word_screen_off(off: bool) -> void:
+	if off != _word_screen_off:
+		_word_screen_off = off
+		_refresh_room()
+
+
+## Where words made a way out that is none of the room's own exit objects.
+func set_word_exit(at: Vector3) -> void:
+	_word_exit = at
+
+
 ## Every place of an exit object (`RoomContent.EXIT_OBJECTS`) in this room: `reach`, where the player stands on the
 ## floor to use it, and `focus`, where the view pushes in to when leaving by it. Empty for an object the room lacks.
 func exit_points(object_name: String) -> Array:
+	if object_name == ChapterOneProgressScript.WORD_EXIT:
+		return [{"reach": Vector3(_word_exit.x, 0.0, _word_exit.z), "focus": _word_exit}]
 	if phase == ChapterOneProgressScript.PHASE_BASEMENT and object_name == "clock":
 		return _clock_points()
 	if phase == ChapterOneProgressScript.PHASE_BASEMENT and object_name == "chair" and _pile_shown():
@@ -472,13 +600,25 @@ func exit_points(object_name: String) -> Array:
 
 
 ## Follows the player: going down the basement's stairs shuts the entry behind them, and walking out through its open
-## exit or into the passage's light is reported once.
+## exit, into the passage's light or into the elevator of the opening or the last round is reported once.
 func track_player(position: Vector3) -> void:
+	_player_at = position
+	if _water != null:
+		_water.follow(position)
 	if phase == ChapterOneProgressScript.PHASE_PASSAGE and not _passage_reported:
 		if Vector2(position.x - OPENING_DOOR_CENTER.x, position.z - OPENING_DOOR_CENTER.z).length() <= PASSAGE_ENTER_DISTANCE:
 			_passage_reported = true
 			GameEventBusScript.raise_event(GameEventsScript.PASSAGE_DOOR_ENTERED)
-	if _entry_door != null and position.z > ENTRY_SEAL_Z:
+	if _elevator != null:
+		_elevator.track_player(position)
+		_sync_leaf(position)
+		if phase == ChapterOneProgressScript.PHASE_OPENING and not _elevator_reported and _elevator.boarded():
+			_elevator_reported = true
+			GameEventBusScript.raise_event(GameEventsScript.OPENING_ELEVATOR_BOARDED)
+		elif exit_elevator_boarded() and not _exit_reported:
+			_exit_reported = true
+			GameEventBusScript.raise_event(GameEventsScript.BASEMENT_EXIT_CROSSED)
+	if _has_entry() and position.z > ENTRY_SEAL_Z:
 		_entry_target = 0.0
 		_entry_sealed = true
 	_track_stairs(position)
@@ -488,11 +628,26 @@ func track_player(position: Vector3) -> void:
 		and position.y < ROOM_FLOOR_HEIGHT
 		and Vector2(position.x - ROOM_CENTER.x, position.z - ROOM_CENTER.z).length() <= ROOM_CENTER_RADIUS
 	)
-	if _exit_door == null or _exit_reported or _exit_ratio < 0.5:
+	if _exit_door == null or _has_exit_elevator() or _exit_reported or _exit_ratio < 0.5:
 		return
 	if position.x < EXIT_WALKED_OUT_X and absf(position.z - EXIT_DOORWAY.z) <= EXIT_DOORWAY_HALF_WIDTH:
 		_exit_reported = true
 		GameEventBusScript.raise_event(GameEventsScript.BASEMENT_EXIT_CROSSED)
+
+
+## The basement's entry, its door or the elevator in its place, shuts behind the player.
+func _has_entry() -> bool:
+	return phase == ChapterOneProgressScript.PHASE_BASEMENT and (_entry_door != null or _elevator != null)
+
+
+## The exit door leads to an elevator in this round, not out into the model's vestibule.
+func _has_exit_elevator() -> bool:
+	return phase == ChapterOneProgressScript.PHASE_BASEMENT and _round == EXIT_ELEVATOR_ROUND
+
+
+## The player stands in the elevator behind the last round's exit door.
+func exit_elevator_boarded() -> bool:
+	return _has_exit_elevator() and _elevator != null and _elevator.boarded()
 
 
 ## The player's feet crossed the middle of the stairs going down since the last track (the old version's CRT focus
@@ -526,6 +681,8 @@ func _track_sealed_door(position: Vector3) -> void:
 
 
 func contains_playable_position(position: Vector3, inset: float = 0.0) -> bool:
+	if _elevator != null and _elevator.holds_player() and _elevator.contains(position):
+		return true
 	var box := _bounds.grow(-inset)
 	return (
 		position.x >= box.position.x and position.x <= box.end.x
@@ -549,10 +706,14 @@ func sync_progress(progress: Dictionary) -> void:
 	# The exit door is locked until the door is one of the round's exits (the rule, or the NPC's help).
 	if _exit_door != null and ChapterOneProgressScript.door_open(progress):
 		_exit_target = 1.0
+	elif _words_rule and _exit_target > 0.0 and Vector2(_player_at.x - EXIT_DOORWAY.x, _player_at.z - EXIT_DOORWAY.z).length() > DOORWAY_CLEAR:
+		# What was said can be unsaid; it does not shut on the player.
+		_exit_target = 0.0
 	# A door banged once has its NPC answer after the bang, not knock on its own.
 	_door_knocking = _npc != null and _door_bang_event().is_empty() and not ChapterOneProgressScript.talked_to_npc(progress)
 	if not _door_knocking and _door_knock != null and not _door_banging:
 		_door_knock.stop()
+	_opening_ready = _elevator != null and ChapterOneProgressScript.door_ready(progress)
 	if _knock == null or _paused or _knock_started:
 		return
 	if not ChapterOneProgressScript.knock_due(progress):
@@ -567,7 +728,7 @@ func sync_progress(progress: Dictionary) -> void:
 
 
 ## Shows the room as its data, its events and the rules in force say: the lamps follow its `lights` and `brightness`,
-## the hum its `hum`, its objects come and go. Round three's pile of chairs stands in for the room's own chairs.
+## the hum its `hum`, its objects come and go. The outage's pile of chairs stands in for the room's own chairs.
 func apply_room_state(state: Dictionary) -> void:
 	# A basement whose model did not load has no lights to follow.
 	if phase != ChapterOneProgressScript.PHASE_BASEMENT or _environment == null or state == _room_state:
@@ -585,7 +746,7 @@ func apply_room_state(state: Dictionary) -> void:
 
 
 ## The run's seed lays what changes from run to run (`BasementDecor`): the vase or the book on the exit table, and the
-## chairs of round three's pile. Called once the basement is built.
+## chairs of the outage's pile. Called once the basement is built.
 func decorate(seed: int) -> void:
 	if phase != ChapterOneProgressScript.PHASE_BASEMENT or _model == null:
 		return
@@ -630,7 +791,7 @@ func _sync_solids() -> void:
 		body.collision_layer = 1 if sunk != null and sunk.visible else 0
 
 
-## The floor round three's pile must leave walkable (`BasementDecor.scattered_chairs`): the room's bounds, what stands
+## The floor the outage's pile must leave walkable (`BasementDecor.scattered_chairs`): the room's bounds, what stands
 ## on it, where the player comes from and every place they must still reach.
 func _floor_plan() -> Dictionary:
 	var blocks: Array = []
@@ -891,6 +1052,10 @@ func _start_crt_focus() -> void:
 		_focus_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		_focus_environment.ambient_light_color = Color.BLACK
 		_focus_environment.ambient_light_energy = 0.0
+		# The CRT alone in the dark is seen through the same lens as the room.
+		_focus_environment.tonemap_mode = _environment.tonemap_mode
+		_focus_environment.tonemap_exposure = _environment.tonemap_exposure * CRT_FOCUS_EXPOSURE
+		_focus_environment.tonemap_white = _environment.tonemap_white
 		_world_environment.environment = _focus_environment
 	_hide_lights_for_focus()
 
@@ -988,12 +1153,30 @@ func _ensure_portal() -> bool:
 	add_child(portal)
 	# The passage's own start: on its ground, facing its door (`_build_door_world`).
 	var start := Transform3D(Basis.IDENTITY, OPENING_DOOR_CENTER + Vector3(0.0, 0.04, OPENING_WALK_DISTANCE))
-	if not portal.build(BASEMENT_BOUNDS, start):
+	var ending: DreamEnding = null
+	if _round == ChapterOneProgressScript.BASEMENT_ROUND_COUNT:
+		# The last round's ways out all lead to the dream.
+		ending = DreamEndingScript.new()
+		ending.name = "DreamEnding"
+		start.origin = DREAM_PORTAL_START
+	if not portal.build(BASEMENT_BOUNDS, start, ending):
 		remove_child(portal)
 		portal.queue_free()
 		return false
 	_portal = portal
 	return true
+
+
+## Builds what the last round's portal looks into, and what its ways out lead to, while the round itself is built: later
+## it would hold the player up. Nothing in any other round.
+func prepare_ending() -> void:
+	if _round == ChapterOneProgressScript.BASEMENT_ROUND_COUNT:
+		_ensure_portal()
+
+
+## Hands on the ending this round stood ready with, or null when it has none.
+func release_ending() -> DreamEnding:
+	return _portal.release_ending() if _portal != null else null
 
 
 ## The X-ray looks (X held, or the hands' frame): what only it shows appears, where the room shows it.
@@ -1045,19 +1228,128 @@ func set_paused(paused: bool) -> void:
 		_knock.stream_paused = paused
 	if _door_knock != null:
 		_door_knock.stream_paused = paused or (_door_banging and _sounds_held)
+	if _elevator != null:
+		_elevator.set_paused(paused)
 	_hold_sounds(paused)
 	_sync_crt_loop()
 
 
-## Swings the white door open: 0 is closed, 1 fully open away from the player. Its glow plane hides once it moves.
-## The passage's door stays shut and full of light: the player walks into it.
+## Opens the opening's white door once it may open, without the player: a breath, the elevator's chime, then the leaf
+## swings toward them while its light thins out over the elevator. The elevator's own doors already stand open.
+func advance_opening(delta: float) -> void:
+	if _elevator == null or _paused or not _opening_ready or _opening_time >= OPENING_DOOR_BEAT + OPENING_DOOR_SECONDS:
+		return
+	_opening_time += maxf(delta, 0.0)
+	if _opening_time < OPENING_DOOR_BEAT:
+		return
+	if not _elevator.visible:
+		_elevator.visible = true
+		_elevator.set_doors_open(1.0)
+		_elevator.ding()
+	set_door_open_ratio(smoothstep(OPENING_DOOR_BEAT, OPENING_DOOR_BEAT + OPENING_DOOR_SECONDS, _opening_time))
+
+
+## The opening's white door stands fully open.
+func opening_door_open() -> bool:
+	return _elevator != null and _opening_time >= OPENING_DOOR_BEAT + OPENING_DOOR_SECONDS
+
+
+## Shuts the elevator on the player and rides it: from the opening to the first floor, where `reveals_hidden_floor` shows
+## the fourth button coming up first (`ElevatorCar.start_ride`), from the last round to no floor the panel has.
+func start_elevator_ride(reveals_hidden_floor: bool) -> void:
+	if _elevator != null:
+		_elevator.start_ride(0 if _has_exit_elevator() else ELEVATOR_FIRST_FLOOR, reveals_hidden_floor, true)
+
+
+## The elevator travels with its doors shut and the stage round it may be changed for the next level's.
+func elevator_awaits_floor() -> bool:
+	return _elevator != null and _elevator.awaits_floor()
+
+
+## The elevator's doors are shut on the player between two floors: nothing of the stage outside is seen or heard.
+func elevator_sealed() -> bool:
+	return _elevator != null and _elevator.sealed()
+
+
+## Hands the elevator, with the player in it, to the stage of the level it rides to (`build`'s `arriving`).
+func release_elevator() -> ElevatorCar:
+	var car := _elevator
+	_elevator = null
+	if car != null:
+		remove_child(car)
+	return car
+
+
+## Whether the elevator stands in that stage's level, and can ride into it.
+static func elevator_reaches(stage_phase: String, round_number: int) -> bool:
+	return stage_phase == ChapterOneProgressScript.PHASE_BASEMENT and round_number == ELEVATOR_ROUND
+
+
+## Starts to load what the stage of `stage_phase` is built from, behind the game.
+static func request_level(stage_phase: String) -> void:
+	var path := _level_model_path(stage_phase)
+	if not path.is_empty():
+		ResourceLoader.load_threaded_request(path)
+
+
+## What `request_level` asked for has come in, or never will (the build then says what is missing).
+static func level_ready(stage_phase: String) -> bool:
+	var path := _level_model_path(stage_phase)
+	return path.is_empty() or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+
+
+static func _level_model_path(stage_phase: String) -> String:
+	return BASEMENT_MODEL_PATH if stage_phase == ChapterOneProgressScript.PHASE_BASEMENT else ""
+
+
+## Where the elevator's ride stands (`ElevatorCar.ride`), or empty when none plays.
+func elevator_ride() -> Dictionary:
+	return _elevator.ride() if _elevator != null else {}
+
+
+func advance_elevator_ride(delta: float) -> void:
+	if _elevator == null or _paused or not _elevator.ride_playing():
+		return
+	_elevator.advance(delta)
+	if phase == ChapterOneProgressScript.PHASE_BASEMENT:
+		# The basement's glow and hum come in and go out through the elevator's doors, never while the car is shut.
+		_level_open = _elevator.doors_open if _elevator.ride_playing() else 1.0
+		_environment.glow_intensity = BASEMENT_GLOW * _level_open
+		_hum.volume_db = _hum_db()
+
+
+## Swings the opening's white door: 0 is closed, 1 fully open toward the player. Its light stays while it starts to
+## move and is gone once it stands open. The passage's door stays shut and full of light: the player walks into it.
 func set_door_open_ratio(ratio: float) -> void:
 	if _door_pivot == null or phase == ChapterOneProgressScript.PHASE_PASSAGE:
 		return
-	_door_pivot.rotation_degrees.y = OPENING_DOOR_OPEN_DEGREES * clampf(ratio, 0.0, 1.0)
-	var light_plane := _model.find_child(OPENING_DOOR_LIGHT_PLANE, true, false) as Node3D
-	if light_plane != null:
-		light_plane.visible = ratio <= 0.0
+	var open := clampf(ratio, 0.0, 1.0)
+	if _water != null:
+		_water.set_door(open)
+	_door_pivot.rotation_degrees.y = OPENING_DOOR_OPEN_DEGREES * open
+	var light_plane := _model.find_child(OPENING_DOOR_LIGHT_PLANE, true, false) as MeshInstance3D
+	if light_plane == null:
+		return
+	light_plane.visible = open < 1.0
+	if open <= 0.0:
+		light_plane.material_override = null
+		return
+	if _light_plane_material == null:
+		_light_plane_material = StandardMaterial3D.new()
+		_light_plane_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_light_plane_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_light_plane_material.albedo_color = Color(1.0, 1.0, 1.0, 1.0 - smoothstep(OPENING_LIGHT_FADE_FROM, 1.0, open))
+	light_plane.material_override = _light_plane_material
+
+
+## The open leaf in front of an elevator stops whoever walks into it, from the moment nobody stands where it came to rest.
+func _sync_leaf(position: Vector3) -> void:
+	if _leaf_body == null or _leaf_body.collision_layer != 0 or not (opening_door_open() or _exit_ratio >= 1.0):
+		return
+	var from_leaf := _in_stage(_leaf_body).affine_inverse() * position
+	var size := OPENING_LEAF_SIZE if phase == ChapterOneProgressScript.PHASE_OPENING else DOOR_LEAF_SIZE
+	if absf(from_leaf.z) > size.z * 0.5 + OPENING_LEAF_CLEAR or absf(from_leaf.x) > size.x * 0.5 + OPENING_LEAF_CLEAR:
+		_leaf_body.collision_layer = 1
 
 
 func _build_opening() -> bool:
@@ -1071,7 +1363,15 @@ func _build_opening() -> bool:
 	_knock.position = OPENING_DOOR_CENTER + Vector3(0.0, 1.1, 0.0)
 	_knock.finished.connect(_on_knock_finished)
 	add_child(_knock)
-	return true
+	_elevator = ElevatorCarScript.new()
+	_elevator.name = "Elevator"
+	_elevator.position = ELEVATOR_POSITION
+	_elevator.visible = false
+	add_child(_elevator)
+	_leaf_body = _box_body("OpeningDoorLeafBody", OPENING_LEAF_SIZE, OPENING_LEAF_CENTER)
+	_leaf_body.collision_layer = 0
+	_door_pivot.add_child(_leaf_body)
+	return _elevator.build()
 
 
 ## The black water and the white door, shared by the opening and the passage.
@@ -1086,7 +1386,10 @@ func _build_door_world() -> bool:
 	_spawn = OPENING_DOOR_CENTER + Vector3(0.0, 0.04, OPENING_WALK_DISTANCE)
 	_spawn_yaw = 0.0
 	_build_environment(Color.BLACK, 0.0)
-	return true
+	_water = PrologueWaterScript.new()
+	_water.name = "PrologueWater"
+	add_child(_water)
+	return _water.flood(_model, OPENING_DOOR_CENTER)
 
 
 ## Swings the basement doors toward where they are going and lets the NPC behind the sealed door knock; open
@@ -1094,21 +1397,49 @@ func _build_door_world() -> bool:
 func _process(delta: float) -> void:
 	if _paused:
 		return
+	_advance_opening_knock(delta)
 	advance_door_knock(delta)
 	var step := maxf(delta, 0.0) / BASEMENT_DOOR_SECONDS
 	if _entry_door != null and _entry_ratio != _entry_target:
 		_entry_ratio = move_toward(_entry_ratio, _entry_target, step)
 		_swing(_entry_door, _entry_ratio)
+	elif phase == ChapterOneProgressScript.PHASE_BASEMENT and _elevator != null and _entry_ratio != _entry_target:
+		if _entry_ratio >= 1.0:
+			_elevator.sound_doors()
+		_entry_ratio = move_toward(_entry_ratio, _entry_target, maxf(delta, 0.0) / ELEVATOR_SHUT_SECONDS)
+		_elevator.set_doors_open(smoothstep(0.0, 1.0, _entry_ratio))
 	if _exit_door != null and _exit_ratio != _exit_target:
+		if _has_exit_elevator():
+			_open_exit_elevator(delta)
+			return
 		_exit_ratio = move_toward(_exit_ratio, _exit_target, step)
 		_swing(_exit_door, _exit_ratio)
+
+
+## The last round's exit door opens on the elevator, as the opening's white door does: the chime, then the leaf swings
+## toward the player. Nothing is in its way meanwhile.
+func _open_exit_elevator(delta: float) -> void:
+	if _exit_ratio <= 0.0 and _elevator != null:
+		_leaf_body.collision_layer = 0
+		_elevator.visible = true
+		_elevator.set_doors_open(1.0)
+		_elevator.ding()
+	_exit_ratio = move_toward(_exit_ratio, _exit_target, maxf(delta, 0.0) / EXIT_LEAF_SECONDS)
+	_swing(_exit_door, smoothstep(0.0, 1.0, _exit_ratio), EXIT_LEAF_OPEN_DEGREES)
 
 
 func _build_basement(phone_on_table: bool, npc_stands: bool) -> bool:
 	if not _instance_model(BASEMENT_MODEL_PATH, "BasementRoom"):
 		return false
-	_entry_door = _bind_basement_door(ENTRY_DOOR_PIVOT)
+	BasementRealScript.refine(_model)
+	_close_stair_gaps()
+	if _round == ELEVATOR_ROUND:
+		_stand_elevator()
+	else:
+		_entry_door = _bind_basement_door(ENTRY_DOOR_PIVOT)
 	_exit_door = _bind_basement_door(EXIT_DOOR_PIVOT)
+	if _has_exit_elevator():
+		_take_out(EXIT_VESTIBULE_PARTS)
 	_swing(_entry_door, _entry_ratio)
 	_swing(_exit_door, _exit_ratio)
 	_leave_out_props()
@@ -1127,6 +1458,7 @@ func _build_basement(phone_on_table: bool, npc_stands: bool) -> bool:
 		light.light_energy = float(spec["energy"])
 		light.omni_range = float(spec["range"])
 		light.omni_attenuation = BASEMENT_LIGHT_ATTENUATION
+		light.light_size = BASEMENT_LIGHT_SIZE
 		light.shadow_enabled = true
 		light.position = spec["position"]
 		add_child(light)
@@ -1153,8 +1485,105 @@ func _build_basement(phone_on_table: bool, npc_stands: bool) -> bool:
 	add_child(pile)
 	_room_objects["scattered_chairs"] = pile
 	_collect_exit_points()
+	var real := BasementRealScript.new()
+	real.name = "BasementReal"
+	add_child(real)
+	if not real.dress(self, _model, get_node("BasementMainLight"), get_node("BasementRearLight"), _crt_light, _elevator):
+		push_error("The basement could not be dressed")
+	if _has_exit_elevator():
+		_stand_exit_elevator()
 	_refresh_room()
 	return true
+
+
+## Closes the gaps the model leaves between the stairs, the wall and the landing. What they stand on stays as it was.
+func _close_stair_gaps() -> void:
+	for number in range(1, STAIR_STEPS + 1):
+		_stretch_part("Stair_Step_%02d" % number, Vector3(STAIR_WALL_X, NAN, NAN))
+		var carpet_x := STAIR_CARPET_X if number < STAIR_STEPS else STAIR_WALL_X
+		_stretch_part("Carpet_Riser_%02d" % number, Vector3(carpet_x, NAN, NAN))
+		_stretch_part("Carpet_Tread_%02d" % number, Vector3(carpet_x, NAN, NAN))
+	var tread := _model.find_child("Carpet_Tread_%02d" % STAIR_STEPS, true, false) as Node3D
+	if tread != null:
+		# Under the landing behind it, and under the floor of the entry beside it.
+		_stretch_part(tread.name, Vector3(STAIR_WALL_X - STAIR_TUCK.x, NAN, _part_bounds(tread).position.z - STAIR_TUCK.x))
+		tread.position.y -= STAIR_TUCK.y
+	for part_name: String in ["Stair_UpperLanding", "Entry_VestibuleFloor"]:
+		_stretch_part(part_name, Vector3(NAN, NAN, NAN), STAIR_TOP_Y)
+
+
+## Stretches a part of the model along the stage's axes until its low corner is at `low` (NAN keeps that side) and its
+## top at `top`; the other sides stay where they are.
+func _stretch_part(part_name: String, low: Vector3, top: float = NAN) -> void:
+	var part := _model.find_child(part_name, true, false) as MeshInstance3D
+	if part == null:
+		push_error("The basement model has no %s" % part_name)
+		return
+	var bounds := _part_bounds(part)
+	var from := bounds.position
+	var to := bounds.end
+	for axis in 3:
+		if not is_nan(low[axis]):
+			from[axis] = low[axis]
+	if not is_nan(top):
+		to.y = top
+	var size := (to - from) / bounds.size
+	var stretch := Transform3D(Basis.from_scale(size), from - bounds.position * size)
+	var stands := _in_stage(part)
+	part.transform = part.transform * stands.affine_inverse() * stretch * stands
+
+
+func _part_bounds(part: Node3D) -> AABB:
+	return _in_stage(part) * (part as MeshInstance3D).get_aabb()
+
+
+## Takes parts of the model out, with their colliders, to make room for an elevator.
+func _take_out(parts: Array) -> void:
+	for node_name: String in parts:
+		var part := _model.find_child(node_name, true, false) as Node3D
+		if part == null:
+			push_error("The basement model has no %s to make room for the elevator" % node_name)
+			continue
+		# The model's wall colliders are bodies of their own beside the walls, nameless, at the same place.
+		for collision: Node3D in _model.find_children("*", "CollisionShape3D", true, false):
+			if collision.global_position.is_equal_approx(part.global_position):
+				collision.get_parent().free()
+		part.get_parent().remove_child(part)
+		part.free()
+
+
+## Puts the elevator in the entry's place: the one the player rides in with, or one that stands open.
+func _stand_elevator() -> void:
+	_take_out(VESTIBULE_PARTS + [ENTRY_DOOR_PIVOT])
+	var place := Transform3D(Basis(Vector3.UP, deg_to_rad(ELEVATOR_IN_BASEMENT_YAW)), ELEVATOR_IN_BASEMENT)
+	_elevator = _arriving
+	_arriving = null
+	if _elevator == null:
+		_build_elevator(place)
+		_elevator.set_doors_open(1.0)
+	else:
+		_elevator.move_to(self, place)
+		_level_open = 0.0
+	_elevator.stand_in_building()
+
+
+## Stands the elevator the last round is left by behind its shut exit door, unseen. The baked light knows only the one at
+## the entry, so this one comes after the room has been dressed.
+func _stand_exit_elevator() -> void:
+	_build_elevator(Transform3D(Basis(Vector3.UP, deg_to_rad(ELEVATOR_IN_BASEMENT_YAW)), ELEVATOR_AT_EXIT))
+	_elevator.visible = false
+	_elevator.stand_in_building()
+	_leaf_body = _exit_door.get_node("LeafCollider") as StaticBody3D if _exit_door != null else null
+
+
+## An elevator on the basement's floor.
+func _build_elevator(place: Transform3D) -> void:
+	_elevator = ElevatorCarScript.new()
+	_elevator.name = "Elevator"
+	_elevator.transform = place
+	add_child(_elevator)
+	_elevator.build()
+	_elevator.light_floor(ELEVATOR_FIRST_FLOOR)
 
 
 ## The stage's lights, with the model's globes; the model's preview lamps go off and the CRT's green light is kept
@@ -1179,6 +1608,9 @@ func _bind_lamps() -> void:
 		_crt_light.light_color = CRT_LIGHT_COLOR
 		if _crt_light is OmniLight3D:
 			(_crt_light as OmniLight3D).omni_range = CRT_LIGHT_RANGE
+			(_crt_light as OmniLight3D).omni_attenuation = BASEMENT_LIGHT_ATTENUATION
+		# It stands close before the glass: the damp there must not light up over what the glass shows.
+		_crt_light.light_volumetric_fog_energy = CRT_LIGHT_HAZE
 
 
 func _build_sounds() -> void:
@@ -1216,7 +1648,7 @@ func _hum_stream() -> AudioStreamWAV:
 	return stream
 
 
-## Round four's wall of clocks near the CRT; each clock faces the room and counts as the clock.
+## The last round's wall of clocks near the CRT; each clock faces the room and counts as the clock.
 func _build_clock_wall() -> void:
 	var wall := Node3D.new()
 	wall.name = "ClockWall"
@@ -1233,7 +1665,7 @@ func _build_clock_wall() -> void:
 	_room_objects["clock_wall"] = wall
 
 
-## Round five's half clock where the single clock hangs: its right half broken off, the numbers that half held written
+## Round two's half clock where the single clock hangs: its right half broken off, the numbers that half held written
 ## on the wall where only the X-ray shows them.
 func _build_half_clock() -> void:
 	var clock := _wall_clock(CLOCK_RADIUS * 1.6, -0.72, true)
@@ -1321,7 +1753,7 @@ func _half_disc(node_name: String, radius: float, depth: float, material: Materi
 	return disc
 
 
-## Round five's twelve screens sunk in the floor and walls: each the model's own CRT (its cabinet, its glass showing
+## Round two's twelve screens sunk in the floor and walls: each the model's own CRT (its cabinet, its glass showing
 ## what the model's shows), a solid box around it while the room shows them, and a red light that only the red screens
 ## turn on.
 func _build_sunken_crts() -> void:
@@ -1396,7 +1828,7 @@ func _cabinet_mesh(tv: Node3D, glass: MeshInstance3D) -> ArrayMesh:
 	return merged
 
 
-## Round five's screens play their recording while the room shows them and the stage is in the tree; the players are
+## Round two's screens play their recording while the room shows them and the stage is in the tree; the players are
 ## built the first time they are wanted. Open settings hold them where they are.
 func _sync_crt_loop() -> void:
 	var sunk := _room_objects.get("sunken_crts") as Node3D
@@ -1430,7 +1862,7 @@ func _build_crt_loop() -> void:
 	var stream := load(CRT_LOOP_PATH) as VideoStream if ResourceLoader.exists(CRT_LOOP_PATH) else null
 	if stream == null:
 		_loop_failed = true
-		push_error("Round five's recording did not load: %s" % CRT_LOOP_PATH)
+		push_error("Round two's recording did not load: %s" % CRT_LOOP_PATH)
 		return
 	var holder := Node.new()
 	holder.name = "CrtLoop"
@@ -1467,7 +1899,7 @@ func _release_loop_player(player: VideoStreamPlayer) -> void:
 	_loop_playing = false
 
 
-## A stage built before it joined the tree, or taken out and put back, starts round five's recording once it is in:
+## A stage built before it joined the tree, or taken out and put back, starts round two's recording once it is in:
 ## after this call, when its players are in the tree as well.
 func _enter_tree() -> void:
 	_refresh_once_in_tree.call_deferred()
@@ -1610,36 +2042,45 @@ func _refresh_cues() -> void:
 	_refresh_room()
 
 
+func _hum_db() -> float:
+	return linear_to_db(maxf(float(_room_state.get("hum", 0.0)) * HUM_GAIN * _level_open, 0.0001))
+
+
 ## Lays the room state and the cues over the lamps, the hum and the screens.
 func _refresh_room() -> void:
 	if _environment == null or phase != ChapterOneProgressScript.PHASE_BASEMENT:
 		return
 	var brightness := float(_room_state.get("brightness", 1.0))
 	var lit := bool(_room_state.get("lights", true)) and _cue_lamps_on
-	for lamp: Dictionary in _lamps:
-		var light := lamp["light"] as Light3D
-		light.visible = lit
-		light.light_energy = float(lamp["energy"]) * brightness
-	for globe in _globes:
-		globe.material_override = null if lit else _dark_globe
+	for index in _lamps.size():
+		var light := _lamps[index]["light"] as Light3D
+		var said: Dictionary = _word_lamps.get(index, {})
+		light.visible = lit and float(said.get("brightness", 1.0)) > 0.0
+		light.light_energy = float(_lamps[index]["energy"]) * brightness * float(said.get("brightness", 1.0))
+		if not said.is_empty():
+			light.light_color = BASEMENT_LIGHT_COLOR * (said["colour"] as Color)
+	for index in _globes.size():
+		var out: bool = float((_word_lamps.get(index, {}) as Dictionary).get("brightness", 1.0)) <= 0.0
+		_globes[index].material_override = null if lit and not out else _dark_globe
 	_environment.ambient_light_energy = BASEMENT_AMBIENT_ENERGY * brightness * (1.0 if lit else DARK_AMBIENT_SHARE)
 	if _crt_light != null:
 		_crt_light.visible = _cue_crt_light_on
 	var hum := float(_room_state.get("hum", 0.0))
 	if _hum != null and not _sounds_held:
 		if hum > 0.0 and _cue_hum_on:
-			_hum.volume_db = linear_to_db(hum * HUM_GAIN)
+			_hum.volume_db = _hum_db()
 			if not _hum.playing:
 				_hum.play()
 		else:
 			_hum.stop()
 	_sync_crt_loop()
-	var showing := _screen_color != NO_SIGNAL
+	var screen_color := Color.BLACK if _word_screen_off else _screen_color
+	var showing := screen_color != NO_SIGNAL
 	if showing:
 		if _sunken_signal == null:
 			_sunken_signal = StandardMaterial3D.new()
 			_sunken_signal.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_sunken_signal.albedo_color = _screen_color
+		_sunken_signal.albedo_color = screen_color
 	# A sunken screen shows the signal, else its recording, else the model's own standby glass.
 	for index in _sunken_glass.size():
 		var shown: Material = _sunken_signal if showing else (_loop_materials[index] if _loop_playing else null)
@@ -1649,7 +2090,7 @@ func _refresh_room() -> void:
 	if _crt_screen != null:
 		_crt_screen.set_idle_material(_loop_materials[-1] if _loop_playing else null)
 		if showing:
-			_crt_screen.show_signal(_screen_color)
+			_crt_screen.show_signal(screen_color)
 		else:
 			_crt_screen.clear_signal()
 
@@ -1684,7 +2125,10 @@ func _pile_points() -> Array:
 ## Finds every exit object of the room: the door, the stairs, the CRT, the tables (the phone's too), the chairs, the
 ## clock and the lamps.
 func _collect_exit_points() -> void:
-	_exit_points = {"door": [{"reach": EXIT_DOOR_REACH, "focus": EXIT_DOOR_FOCUS}], "stairs": EXIT_STAIRS.duplicate(true)}
+	_exit_points = {"stairs": EXIT_STAIRS.duplicate(true)}
+	# The elevator behind the last round's door is walked into, not left by from where the player stands.
+	if not _has_exit_elevator():
+		_exit_points["door"] = [{"reach": EXIT_DOOR_REACH, "focus": EXIT_DOOR_FOCUS}]
 	if _crt_screen != null:
 		_exit_points["tv"] = [{"reach": crt_reach_position(), "focus": _crt_screen.center()}]
 	_exit_points["table"] = [{"reach": TABLE_POSITION, "focus": TABLE_POSITION + Vector3(0.0, TABLE_SIZE.y, 0.0)}]
@@ -1766,9 +2210,9 @@ func _bind_basement_door(pivot_name: String) -> Node3D:
 	return pivot
 
 
-func _swing(door: Node3D, ratio: float) -> void:
+func _swing(door: Node3D, ratio: float, degrees: float = BASEMENT_DOOR_OPEN_DEGREES) -> void:
 	if door != null:
-		door.rotation_degrees.y = BASEMENT_DOOR_OPEN_DEGREES * clampf(ratio, 0.0, 1.0)
+		door.rotation_degrees.y = degrees * clampf(ratio, 0.0, 1.0)
 
 
 ## The round's NPC behind the sealed door: an actor to talk to through it, never seen, and the knocking it makes.
@@ -1871,7 +2315,7 @@ func _leave_out_props() -> void:
 		node.free()
 
 
-## Round five's tape over the sealed door (`torn_tape`): the model's strips without the longest few, a few of those
+## Round two's tape over the sealed door (`torn_tape`): the model's strips without the longest few, a few of those
 ## hanging from where they were stuck at the top. It stands in for the model's tape while the room shows it.
 func _build_torn_tape() -> void:
 	var torn := Node3D.new()
@@ -1890,7 +2334,7 @@ func _build_torn_tape() -> void:
 	for surface in source.get_surface_count():
 		strips.append_array(_tape_strips(source.surface_get_arrays(surface), surface))
 	if strips.size() <= TORN_STRIPS:
-		# A tape without separate indexed strips cannot be torn; round five keeps it whole rather than bare.
+		# A tape without separate indexed strips cannot be torn; round two keeps it whole rather than bare.
 		push_error("The model's %s has no strips to tear" % SEALED_DOOR_TAPE_NODE)
 		_sealed_tape = null
 		return
@@ -2020,17 +2464,6 @@ func _relative_to(node: Node3D, ancestor: Node3D) -> Transform3D:
 	return at
 
 
-func _box_mesh(node_name: String, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:
-	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = node_name
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh_instance.mesh = mesh
-	mesh_instance.position = at
-	mesh_instance.material_override = material
-	return mesh_instance
-
-
 func _build_table(phone_on_table: bool) -> void:
 	var table := StaticBody3D.new()
 	table.name = "BasementTable"
@@ -2147,19 +2580,29 @@ func _dress_basement_environment() -> void:
 	_environment.ssao_radius = 1.0
 	_environment.ssao_intensity = 2.5
 	_environment.ssao_detail = 0.6
-	_environment.ssil_enabled = true
-	_environment.ssil_radius = 2.0
-	_environment.ssil_intensity = 1.2
+	# What the surfaces throw back at each other is baked (`BasementReal`); the screen need not guess at it as well.
+	_environment.ssil_enabled = false
 	_environment.volumetric_fog_enabled = true
 	_environment.volumetric_fog_density = BASEMENT_HAZE
 	_environment.volumetric_fog_albedo = Color("9fb58a")
 	_environment.volumetric_fog_length = 24.0
 	_environment.glow_enabled = true
-	_environment.glow_intensity = 0.35
+	_environment.glow_intensity = BASEMENT_GLOW * _level_open
 	_environment.glow_hdr_threshold = 1.1
+	_environment.glow_map = LENS_DIRT_MAP
+	_environment.glow_map_strength = LENS_DIRT
 	_environment.adjustment_enabled = true
 	_environment.adjustment_saturation = 0.92
 	_environment.adjustment_contrast = 1.05
+
+
+## The opening's knock has been heard once `KNOCK_SECONDS` of it have gone by.
+func _advance_opening_knock(delta: float) -> void:
+	if not _knock_started or _knock_reported:
+		return
+	_knock_clock += maxf(delta, 0.0)
+	if _knock_clock >= KNOCK_SECONDS:
+		_on_knock_finished()
 
 
 func _on_knock_finished() -> void:

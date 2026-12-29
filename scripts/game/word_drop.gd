@@ -2,7 +2,7 @@ class_name WordDrop
 extends RefCounted
 ## The words a basement round drops into the signal waterfall, the ones its posts let the player pick up. They follow
 ## the pollution so far instead of a fixed list: the room's own words, plus the words of the first
-## `guaranteed_exit_rules` (floor data) of its exit rules that pollution has not used up. The phone and the CRT read the
+## `guaranteed_exit_rules` (the room's, else the floor's) of its exit rules that pollution has not used up. The phone and the CRT read the
 ## same answer through `MemeGameState.get_pickup_unit_pool`. A language the room has not written keeps the whole pool.
 
 const PickupCharPoolScript = preload("res://scripts/narrative/pickup_char_pool.gd")

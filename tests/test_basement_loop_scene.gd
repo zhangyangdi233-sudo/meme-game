@@ -1,18 +1,20 @@
 extends SceneTree
-## In the main scene the basement is played in five rounds. Rounds two and four keep an NPC behind the sealed door
-## (#129); here the fixture whose rounds two to five all keep theirs is played: F at the round's NPC starts its one route, text keys type
+## In the main scene the basement is played in three rounds (planner, 2026-12-17). The last keeps an NPC behind the
+## sealed door (#129); here the fixture whose rounds from the second on all keep theirs is played: F at the round's NPC starts its one route, text keys type
 ## the player's line (arrows and held repeats do not), each reply plays out by itself and the last ends the
 ## conversation. With this round's post the exit opens and walking out starts the next round at the top of the
-## stairs; the fifth exit leads to the white door passage, and walking into the light ends on the demo's end screen in
-## the chosen language. A save comes back on the same round and delivery, in the passage or on the end screen, and the
-## F9 debug panel jumps between rounds.
+## stairs; the last exit is an elevator that rides into the dream, whose own elevator ends on the title (`test_dream_ending_scene` walks it).
+## A save comes back on the same round and delivery, at the dream's beginning or on the title, and the F9 debug panel
+## jumps between rounds.
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
+const GameEventsScript = preload("res://scripts/game_events.gd")
 const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
 const UiIntentsScript = preload("res://scripts/ui_intents.gd")
 const TEST_SAVE_PATH := "user://test_basement_loop_scene_save.dat"
 const TEST_PREFERENCES_PATH := "user://test_basement_loop_scene_preferences.cfg"
 const STANDING_NPC_ROOMS := "res://tests/fixtures/rooms_standing_npc.json"
+const FULL_RULE_BOX := "res://tests/fixtures/rooms_full_box.json"
 
 var _failures: Array[String] = []
 
@@ -50,7 +52,7 @@ func _run() -> void:
 	await _test_without_a_post_the_exit_stays_shut(game_root)
 	await _test_with_this_rounds_post_the_exit_leads_to_the_next_round(game_root)
 	await _test_a_save_comes_back_on_the_same_round(game_root)
-	await _test_the_fifth_exit_leads_through_the_light_to_the_demo_end(game_root)
+	await _test_the_last_exit_leads_through_the_dream_to_the_demo_end(game_root)
 	await _test_a_save_comes_back_in_the_passage_and_on_the_demo_end(game_root)
 	await _test_a_red_post_changes_the_room_and_stays_in_the_save(game_root)
 	await _test_a_rule_escape_opens_the_standing_room(game_root)
@@ -163,39 +165,38 @@ func _test_a_save_comes_back_on_the_same_round(game_root) -> void:
 	_assert_true(Harness.find_node_by_name(game_root, "BasementRoom") != null, "the save should come back in the basement")
 
 
-func _test_the_fifth_exit_leads_through_the_light_to_the_demo_end(game_root) -> void:
-	await _stand_npcs(game_root, 5)
+func _test_the_last_exit_leads_through_the_dream_to_the_demo_end(game_root) -> void:
+	await _stand_npcs(game_root, ProgressScript.BASEMENT_ROUND_COUNT)
 	_post(game_root)
 	await _talk_to_the_npc(game_root)
-	_assert_eq(str(game_root.game.conversation_actor_label), "无名信徒", "round five should be played with the nameless believer")
+	_assert_eq(str(game_root.game.conversation_actor_label), "抄写员", "the last round should be played with the scribe")
 	await _play_out(game_root)
 	for frame in 90:
 		await process_frame
 	await _walk_out(game_root)
 	await process_frame
-	_assert_eq(str(game_root.game.chapter_one_progress.get("phase")), ProgressScript.PHASE_PASSAGE, "the fifth exit should lead to the passage")
+	_assert_eq(str(game_root.game.chapter_one_progress.get("phase")), ProgressScript.PHASE_PASSAGE, "the last exit should lead to the passage")
 	_assert_true(Harness.find_node_by_name(game_root, "BasementRoom") == null, "the passage should replace the basement")
-	_assert_true(Harness.find_node_by_name(game_root, "OpeningWorld") != null, "the passage should be the black water with the white door")
+	_assert_true(game_root._in_dream(), "the passage should be the dream")
 	_assert_true(not game_root._reality_scene_adapter.floor.visible, "the tower's street should stay out of reach")
-	await _walk_into_the_light(game_root)
-	_assert_eq(str(game_root.game.chapter_one_progress.get("phase")), ProgressScript.PHASE_DEMO_END, "walking into the light should end the demo")
-	_assert_eq(game_root.session_mode(), "gameplay", "the end screen should wait for the light to cover the screen")
-	_assert_true(game_root._phone_locked(), "the phone should stay down in the light")
+	_step_into_the_dreams_elevator(game_root)
+	_assert_eq(str(game_root.game.chapter_one_progress.get("phase")), ProgressScript.PHASE_DEMO_END, "the dream's elevator should end the demo")
+	_assert_eq(game_root.session_mode(), "gameplay", "the title should wait for the dark to cover the screen")
+	_assert_true(game_root._phone_locked(), "the phone should stay down in the elevator")
 	var fade: ColorRect = null
 	for frame in 400:
 		await process_frame
 		fade = Harness.find_node_by_name(game_root, "DoorFade") as ColorRect
 		if fade != null and fade.color.a > 0.5:
 			break
-	_assert_true(fade != null and fade.color.r > 0.99 and fade.color.g > 0.99 and fade.color.b > 0.99, "the screen should fill with white, not black")
-	for frame in 400:
+	_assert_true(fade != null and fade.color.get_luminance() < 0.05, "the screen should go black, not white")
+	for frame in 4000:
 		await process_frame
 		if game_root.session_mode() == "ending":
 			break
-	_assert_eq(game_root.session_mode(), "ending", "the light should turn into the end screen")
-	var text := Harness.find_node_by_name(game_root, "DemoEndText") as Label
-	_assert_true(text != null and text.is_visible_in_tree(), "the demo end text should show")
-	_assert_eq(text.text if text != null else "", "Demo 到此结束", "the end screen should use the chosen language")
+	_assert_eq(game_root.session_mode(), "ending", "the dark should turn into the title")
+	var title := Harness.find_node_by_name(game_root, "TitleCard") as TitleCard
+	_assert_true(title != null and title.is_visible_in_tree(), "the title should show")
 	_assert_true(Harness.find_node_by_name(game_root, "EndingScreen") == null, "the tower's ending should stay out of the demo")
 	_assert_eq(game_root.game.tower_floor, 1, "the tower should not have been climbed")
 
@@ -204,18 +205,17 @@ func _test_a_save_comes_back_in_the_passage_and_on_the_demo_end(game_root) -> vo
 	_assert_true(game_root._save_progress(), "the end screen should save")
 	await _reload(game_root)
 	_assert_eq(game_root.session_mode(), "ending", "a save at the demo's end should come back on its screen")
-	_assert_true(Harness.find_node_by_name(game_root, "DemoEndText") != null, "the demo end text should come back")
-	var menu_button := Harness.find_node_by_name(game_root, "DemoEndMenuButton") as Button
-	_assert_true(menu_button != null, "the end screen should offer the way back to the menu")
-	if menu_button != null:
-		menu_button.pressed.emit()
+	var title := Harness.find_node_by_name(game_root, "TitleCard") as TitleCard
+	_assert_true(title != null, "the title should come back")
+	if title != null:
+		title.dismissed.emit()
 	await process_frame
 	await process_frame
-	_assert_eq(game_root.session_mode(), "main_menu", "the end screen's button should leave for the main menu")
-	_assert_true(Harness.find_node_by_name(game_root, "DemoEndText") == null, "the end screen should go away with the run")
+	_assert_eq(game_root.session_mode(), "main_menu", "the title should leave for the main menu")
+	_assert_true(Harness.find_node_by_name(game_root, "TitleCard") == null, "the title should go away with the run")
 	await _continue(game_root)
-	await _stand_npcs(game_root, 5)
-	_assert_eq(game_root.session_mode(), "gameplay", "a debug jump should leave the end screen")
+	await _stand_npcs(game_root, ProgressScript.BASEMENT_ROUND_COUNT)
+	_assert_eq(game_root.session_mode(), "gameplay", "a debug jump should leave the title")
 	_post(game_root)
 	await _talk_to_the_npc(game_root)
 	await _play_out(game_root)
@@ -223,28 +223,31 @@ func _test_a_save_comes_back_in_the_passage_and_on_the_demo_end(game_root) -> vo
 		await process_frame
 	await _walk_out(game_root)
 	await process_frame
-	var adapter = game_root._reality_scene_adapter
-	var door: Vector3 = adapter.chapter_door_position()
-	adapter.player.position = Vector3(door.x, adapter.player.position.y, door.z + 10.0)
-	var saved_at: Vector3 = adapter.player.position
 	_assert_true(game_root._save_progress(), "the passage should save")
 	await _reload(game_root)
 	_assert_eq(str(game_root.game.chapter_one_progress.get("phase")), ProgressScript.PHASE_PASSAGE, "a save in the passage should come back in it")
 	_assert_eq(game_root.session_mode(), "gameplay", "a save in the passage should be played on")
-	_assert_true(Harness.find_node_by_name(game_root, "OpeningWorld") != null, "a save in the passage should stand on the black water")
-	var restored: Vector3 = game_root._reality_scene_adapter.player.position
-	_assert_true(Vector2(restored.x, restored.z).distance_to(Vector2(saved_at.x, saved_at.z)) < 0.2, "a save in the passage should come back where it was: %s" % str(restored))
-	await _walk_into_the_light(game_root)
-	_assert_true(game_root._save_progress(), "the walk through the light should save")
+	_assert_true(game_root._in_dream(), "a save in the passage should begin the dream again")
+	_step_into_the_dreams_elevator(game_root)
+	await process_frame
+	_assert_true(game_root._save_progress(), "the dream's elevator should save")
 	await _reload(game_root)
-	_assert_eq(game_root.session_mode(), "ending", "a save in the light should come back on the end screen")
+	_assert_eq(game_root.session_mode(), "ending", "a save in the elevator should come back on the title")
 	game_root.new_game()
 	await process_frame
 	while game_root.game.advance_opening_narration():
 		pass
 	game_root.game.complete_opening_knock()
-	_assert_true(game_root._open_reality_door(), "a new run's white door should open")
-	_assert_eq(game_root._door_fade_color(), UiPalette.VOID, "the light left behind should not whiten a new run's door")
+	GameEventBus.raise_event(GameEventsScript.OPENING_ELEVATOR_BOARDED)
+	_assert_eq(str(game_root.game.chapter_one_progress.get("phase")), ProgressScript.PHASE_BASEMENT, "a new run's elevator should take the player on")
+	_assert_eq(game_root._door_fade_color(), UiPalette.VOID, "nothing left behind should whiten a new run's door")
+	await process_frame
+	game_root.game.jump_to_basement_round(2)
+	await process_frame
+	await process_frame
+	_assert_true(Harness.find_node_by_name(game_root, "BasementRoom") != null, "a jump to a round without the elevator should leave its ride at once")
+	_assert_true(Harness.find_node_by_name(game_root, "Elevator") == null, "the elevator should not follow into round two")
+	_assert_eq(str(game_root._reality_scene_adapter.interaction_outcome().get("kind")), "none", "no ride should go on in round two")
 
 
 func _test_a_red_post_changes_the_room_and_stays_in_the_save(game_root) -> void:
@@ -252,6 +255,8 @@ func _test_a_red_post_changes_the_room_and_stays_in_the_save(game_root) -> void:
 	await process_frame
 	await process_frame
 	var plain: float = _room_light(game_root).light_energy
+	# The demo's rooms have no such phrase left; the full rule box keeps it.
+	game_root.game.room_data_path = FULL_RULE_BOX
 	game_root.game.free_sentence_units = ["我", "想"]
 	game_root.game.submit_free_sentence("zh")
 	await process_frame
@@ -263,6 +268,9 @@ func _test_a_red_post_changes_the_room_and_stays_in_the_save(game_root) -> void:
 	_assert_true(lit > plain, "a red post should brighten the room without a rebuild")
 	_assert_true(game_root._save_progress(), "the changed room should save")
 	await _reload(game_root)
+	game_root.game.room_data_path = FULL_RULE_BOX
+	await process_frame
+	await process_frame
 	_assert_eq(_room_light(game_root).light_energy, lit, "the changed room should come back from the save")
 
 
@@ -281,7 +289,7 @@ func _test_a_rule_escape_opens_the_standing_room(game_root) -> void:
 	_assert_eq(ProgressScript.round_of(game_root.game.chapter_one_progress), 2, "the exit the rule opened should let the player out")
 
 
-## Plays the rooms of the fixture whose rounds two to five stand their NPC, from a fresh jump to `round_number`.
+## Plays the rooms of the fixture whose rounds from the second on stand their NPC, from a fresh jump to `round_number`.
 func _stand_npcs(game_root, round_number: int) -> void:
 	game_root.game.room_data_path = STANDING_NPC_ROOMS
 	GameEventBus.raise(UiIntentsScript.CHAPTER_ROUND_JUMP_REQUESTED, {UiIntentsScript.KEY_INDEX: round_number})
@@ -305,25 +313,9 @@ func _continue(game_root) -> void:
 	await process_frame
 
 
-func _walk_into_the_light(game_root) -> void:
-	var adapter = game_root._reality_scene_adapter
-	var door: Vector3 = adapter.chapter_door_position()
-	adapter.player.position = Vector3(door.x, adapter.player.position.y, door.z + 2.0)
-	adapter.player.velocity = Vector3.ZERO
-	adapter.yaw = 0.0
-	var before: Dictionary = game_root.game.chapter_one_progress
-	Input.action_press("reality_forward")
-	for frame in 180:
-		await physics_frame
-		if game_root.game.chapter_one_progress != before:
-			break
-	Input.action_release("reality_forward")
-	# Walking out plays the exit transition every exit object shares before the next stage is built.
-	for frame in 900:
-		if str(adapter.interaction_outcome().get("kind")) != "exit":
-			break
-		await process_frame
-	await process_frame
+## The dream itself is walked in `test_dream_ending_scene`; here its last step is enough.
+func _step_into_the_dreams_elevator(game_root) -> void:
+	game_root._reality_scene_adapter._ending.passage.entered.emit()
 
 
 func _talk_to_the_npc(game_root) -> void:
@@ -366,15 +358,18 @@ func _walk_out(game_root) -> void:
 	adapter.player.velocity = Vector3.ZERO
 	adapter.yaw = 90.0
 	var before: Dictionary = game_root.game.chapter_one_progress
+	# The last round's door takes its time to open, and the elevator's back is a few steps further than the doorway.
+	if ProgressScript.round_of(before) == ProgressScript.BASEMENT_ROUND_COUNT:
+		await create_timer(ChapterOneStage.EXIT_LEAF_SECONDS + 0.5).timeout
 	Input.action_press("reality_forward")
-	for frame in 120:
+	for frame in 240:
 		await physics_frame
 		if game_root.game.chapter_one_progress != before:
 			break
 	Input.action_release("reality_forward")
 	# Walking out plays the exit transition every exit object shares before the next stage is built.
 	for frame in 900:
-		if str(adapter.interaction_outcome().get("kind")) != "exit":
+		if str(adapter.interaction_outcome().get("kind")) not in ["exit", "elevator"]:
 			break
 		await process_frame
 	await process_frame

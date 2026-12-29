@@ -83,6 +83,7 @@ func _test_coming_down_the_stairs_isolates_the_crt_and_turns_the_look() -> void:
 	_assert_true(is_zero_approx(environment.ambient_light_energy), "the room should have no ambient light")
 	var position: Vector3 = adapter.player.position
 	await _advance(adapter, 1, 0.9)
+	_assert_eq(_lit_lights(stage), [spot], "the elevator shutting upstairs should not light the cinematic")
 	_assert_true(adapter.player.position.distance_to(position) < 0.05, "the player should not move during the cinematic")
 	var turned: Dictionary = adapter.pose()
 	_assert_true(is_equal_approx(float(turned.get("fov", 0.0)), 34.0), "the view should narrow to 34 degrees after the turn: %s" % turned.get("fov"))

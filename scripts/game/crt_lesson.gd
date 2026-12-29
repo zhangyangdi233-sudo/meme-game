@@ -1,15 +1,18 @@
 class_name CrtLesson
 extends RefCounted
 ## Round one's locked lesson inside the CRT terminal: the old version's beginner tutorial, restored by the planner on
-## 2026-11-16 ("教程是旧版"), fitted to #119's rules. It teaches the round's door exit rule, so the player ends it with
-## a red post that opens the exit door. The step is read from the models each time they change, like `BasementGuide`:
-## nothing is saved and nothing runs on a timer. Leaving the screen and coming back resumes at the derived step; once
-## the round's exit stands open the lesson is over for good (also when the player opened it on the phone).
+## 2026-11-16 ("教程是旧版"), fitted to #119's rules. It teaches the round's clock exit rule (planner, 2026-12-16; the
+## door's is kept for the last round), so the player ends it with a red post that makes the clock the exit. The step is
+## read from the models each time they change, like `BasementGuide`: nothing is saved and nothing runs on a timer.
+## Leaving the screen and coming back resumes at the derived step; once the round's exit stands open only the way off
+## the screen is left to show, to a player who has just posted there, and then the lesson is over for good (also when
+## the player opened the exit on the phone).
 ##   post      a lesson word is still missing and the open post offers none of the missing ones: open a post that does
 ##   collect   the open post offers missing words: pick them up (only those)
 ##   notebook  every lesson word is held and the notebook is not showing: open it
 ##   compose   the notebook shows and the sentence is not yet the lesson's words: place them (only those)
 ##   publish   the sentence is exactly the lesson's words: post it
+##   exit      the post was made on this screen: leave it
 
 const ChapterOneProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
 const NarrativeSessionCatalogScript = preload("res://scripts/game/narrative_session_catalog.gd")
@@ -22,12 +25,13 @@ const STEP_COLLECT := "collect"
 const STEP_NOTEBOOK := "notebook"
 const STEP_COMPOSE := "compose"
 const STEP_PUBLISH := "publish"
-const STEPS := [STEP_POST, STEP_COLLECT, STEP_NOTEBOOK, STEP_COMPOSE, STEP_PUBLISH]
+const STEP_EXIT := "exit"
+const STEPS := [STEP_POST, STEP_COLLECT, STEP_NOTEBOOK, STEP_COMPOSE, STEP_PUBLISH, STEP_EXIT]
 ## The lesson runs in the first basement round only, as the old one did.
 const ROUND := 1
-## The rule it teaches: the round's door exit, so the lesson ends with the exit door open (#119: a round is left by
-## posting "X 是出口").
-const RULE := "door_exit"
+## The rule it teaches: the round's clock exit, so the lesson ends with the clock as the way out (#119: a round is left
+## by posting "X 是出口"). The caption of the last step names the clock.
+const RULE := "clock_exit"
 ## The copula a language puts between the subject and "exit"; the lesson adds it only where the round drops it, so the
 ## lesson's words are always words the round lets the player pick up.
 const COPULAS := {"zh": "是", "en": "is", "ja": "は"}
@@ -35,11 +39,13 @@ const COPULAS := {"zh": "是", "en": "is", "ja": "は"}
 const OTHER_TEXT_COLOR := "72796c"
 const HELD_COLOR := "84917c"
 const LIT_COLOR := "f0ffbe"
+## The tag of `BreathingTextEffect` round each word to pick.
+const LIT_TAG := "breathe"
 ## Intents the lesson never refuses: leaving the screen, and the notebook keeping its tiles' resting places.
 const ALWAYS_ALLOWED := [UiIntentsScript.TERMINAL_EXIT_REQUESTED, UiIntentsScript.NOTEBOOK_CANVAS_POSITIONS_COMMITTED]
 
 
-## The lesson's words in a language: the shortest natural sentence of the door exit rule (`WordDrop.sentence_units`)
+## The lesson's words in a language: the shortest natural sentence of the clock exit rule (`WordDrop.sentence_units`)
 ## with the copula after the subject where the round's own words hold it. Empty when the room offers no such rule.
 static func teaching_units(room: Dictionary, locale: String) -> Array:
 	var rule := _rule(room)
@@ -56,13 +62,16 @@ static func teaching_units(room: Dictionary, locale: String) -> Array:
 	return units
 
 
-## The lesson's step, or empty when there is none: outside round one, once the round's exit is open, or for a room
-## without the rule. `held` are the notebook's words in this language, `sentence` the units being composed,
+## The lesson's step, or empty when there is none: outside round one, for a room without the rule, or once the round's
+## exit is open, unless it was opened on this very screen a moment ago (`posted_here`): then the way off it is shown.
+## `held` are the notebook's words in this language, `sentence` the units being composed,
 ## `open_post_offers` the missing lesson words the open post lets the player pick up (empty with no post open) and
 ## `notebook_showing` whether the terminal shows the notebook.
-static func step(progress: Dictionary, teaching: Array, held: Array, sentence: Array, open_post_offers: Array, notebook_showing: bool) -> String:
-	if ChapterOneProgressScript.round_of(progress) != ROUND or ChapterOneProgressScript.exit_open(progress) or teaching.is_empty():
+static func step(progress: Dictionary, teaching: Array, held: Array, sentence: Array, open_post_offers: Array, notebook_showing: bool, posted_here: bool = false) -> String:
+	if ChapterOneProgressScript.round_of(progress) != ROUND or teaching.is_empty():
 		return ""
+	if ChapterOneProgressScript.exit_open(progress):
+		return STEP_EXIT if posted_here else ""
 	if not missing(teaching, held).is_empty():
 		return STEP_COLLECT if not open_post_offers.is_empty() else STEP_POST
 	if not notebook_showing:
@@ -134,14 +143,16 @@ static func caption(current_step: String, locale: String, teaching: Array) -> St
 	return text
 
 
-## The open post's words as the lesson shows them (the old overlay's rewrite): the words still to pick are lit and
-## clickable, lesson words already held are dimmed, and everything else is greyed and inert.
+## The open post's words as the lesson shows them (the old overlay's rewrite): the words still to pick are lit, breathe
+## (`BreathingTextEffect`) and are clickable, lesson words already held are dimmed, and everything else is greyed and inert.
+## A lit word has a space on either side, so that it does not run into its neighbours when it has breathed in.
 static func lesson_bbcode(source_text: String, locale: String, lit: Array, held: Array, teaching: Array) -> String:
 	var units: Array = teaching.duplicate()
 	units.sort_custom(func(left: Variant, right: Variant) -> bool: return str(left).length() > str(right).length())
 	var result := ""
 	var plain := ""
 	var index := 0
+	var spaced_until := -1
 	while index < source_text.length():
 		var matched := ""
 		for unit_value: Variant in units:
@@ -163,8 +174,12 @@ static func lesson_bbcode(source_text: String, locale: String, lit: Array, held:
 		result += _colored(plain, OTHER_TEXT_COLOR)
 		plain = ""
 		var shown := _escaped(source_text.substr(index, matched.length()))
+		var spaced := spaced_until == index
 		if matched in lit:
-			result += "[color=#%s][url=%s][u]%s[/u][/url][/color]" % [LIT_COLOR, matched, shown]
+			var before := "" if index > 0 and (spaced or source_text[index - 1] == " ") else " "
+			var after := "" if source_text.substr(index + matched.length(), 1) in ["", " "] else " "
+			result += before + "[color=#%s][url=%s][%s][u]%s[/u][/%s][/url][/color]" % [LIT_COLOR, matched, LIT_TAG, shown, LIT_TAG] + after
+			spaced_until = index + matched.length()
 		elif matched in held:
 			result += "[color=#%s]%s[/color]" % [HELD_COLOR, shown]
 		else:

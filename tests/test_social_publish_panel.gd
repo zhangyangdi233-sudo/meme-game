@@ -102,20 +102,20 @@ func _test_a_polluted_word_shows_as_red_garble_and_warns() -> void:
 	var mounted := _mount()
 	var panel := mounted["panel"] as SocialPublishPanel
 	var manager := RegistryScript.resolve(ServiceKeysScript.PROPERTY_MANAGER) as PropertyManager
-	(manager.model(PropertyKeysScript.CHAPTER_ONE_PROGRESS) as MapPropertyModel).replace_all(ProgressScript.jump_to_round(ProgressScript.initial(), 1))
-	(mounted["units"] as ListPropertyModel).replace_all(["房", "间", "亮"])
+	(manager.model(PropertyKeysScript.CHAPTER_ONE_PROGRESS) as MapPropertyModel).replace_all(ProgressScript.jump_to_round(ProgressScript.initial(), 2))
+	(mounted["units"] as ListPropertyModel).replace_all(["椅", "子", "是", "出", "口"])
 	panel.render(mounted["host"])
 	panel.set_shown(true)
 	_assert_true(_find(mounted, "SentenceVoidWarning") == null, "a clean rule should not warn")
-	(manager.model(PropertyKeysScript.POLLUTED_WORDS) as MapPropertyModel).replace_all({"subjects": ["room"], "units": {"zh": ["房", "间"]}})
+	(manager.model(PropertyKeysScript.POLLUTED_WORDS) as MapPropertyModel).replace_all({"subjects": ["chair"], "units": {"zh": ["椅"]}})
 	var theme := RegistryScript.resolve(ServiceKeysScript.UI_THEME) as GameUiTheme
 	theme.apply_ui_theme(mounted["host"])
 	var polluted := _find(mounted, "ComposerAnswerTile0") as Button
 	var clean := _find(mounted, "ComposerAnswerTile2") as Button
-	_assert_eq(polluted.text, PolicyScript.garbled("房"), "the polluted word should show garbled by itself")
+	_assert_eq(polluted.text, PolicyScript.garbled("椅"), "the polluted word should show garbled by itself")
 	_assert_eq(polluted.get_theme_color("font_color"), theme.theme_color("error"), "and red")
-	_assert_eq(clean.text, "亮", "a clean word should stay readable")
-	_assert_eq(_label_text(mounted, "ComposerPreviewLabel"), "%s%s亮" % [PolicyScript.garbled("房"), PolicyScript.garbled("间")], "the preview should read the same")
+	_assert_eq(clean.text, "是", "a clean word should stay readable")
+	_assert_eq(_label_text(mounted, "ComposerPreviewLabel"), "%s子是出口" % PolicyScript.garbled("椅"), "the preview should read the same")
 	var warning := _find(mounted, "SentenceVoidWarning") as Label
 	_assert_true(warning != null, "a void sentence should warn")
 	_assert_eq(warning.get_theme_color("font_color"), theme.theme_color("error"), "the warning should stay red through the theme walk")

@@ -18,7 +18,7 @@ const CAPTION_FONT_SIZES: Array[int] = [36, 27]
 const CAPTION_PADDING := 8.0
 ## Where each step's caption stands on the 960x720 display, clear of that step's holes: right of the feed while a post
 ## is to be opened, over the dimmed feed while the post beside it is read, in the middle under the tabs, right of the
-## word canvas, and above the post button. The old areas' sizes scaled by 0.6; their places follow this terminal's
+## word canvas, above the post button, and under the exit. The old areas' sizes scaled by 0.6; their places follow this terminal's
 ## layout (the feed and the open post side by side, the notebook alone).
 const CAPTION_AREAS := {
 	"post": Rect2(510, 300, 414, 134),
@@ -26,6 +26,7 @@ const CAPTION_AREAS := {
 	"notebook": Rect2(273, 300, 414, 134),
 	"compose": Rect2(556, 300, 380, 174),
 	"publish": Rect2(556, 420, 380, 162),
+	"exit": Rect2(510, 84, 426, 162),
 }
 ## The publish caption keeps to two lines, as the old one did.
 const CAPTION_MAX_LINES := {"publish": 2}

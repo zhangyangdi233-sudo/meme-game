@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://b3ky1ptbi2my8"
+path="res://.godot/imported/smooth_edges.glsl-b1dea25774db722049bdc51e5c88206d.res"
+
+[deps]
+
+source_file="res://shaders/smooth_edges.glsl"
+dest_files=["res://.godot/imported/smooth_edges.glsl-b1dea25774db722049bdc51e5c88206d.res"]
+
+[params]
+

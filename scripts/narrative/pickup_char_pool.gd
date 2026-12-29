@@ -157,10 +157,6 @@ static func get_word_dictionary(locale: String) -> Dictionary:
 	return (WORD_DICTIONARY.get(locale, WORD_DICTIONARY["zh"]) as Dictionary).duplicate(true)
 
 
-static func get_post_seed(post_id: String) -> Dictionary:
-	return (_get_post_seeds().get(post_id, {}) as Dictionary).duplicate(true)
-
-
 static func get_post_units(post_id: String, locale: String) -> Array:
 	var seed: Dictionary = _get_post_seeds().get(post_id, {})
 	var units: Dictionary = seed.get("units", {})
@@ -188,10 +184,6 @@ static func get_comments(post_id: String, locale: String) -> Array:
 			"units": ((comment.get("units", {}) as Dictionary).get(locale, []) as Array).duplicate(),
 		})
 	return result
-
-
-static func is_unit_in_pool(unit: String, locale: String) -> bool:
-	return unit in (UNIT_POOLS.get(locale, []) as Array)
 
 
 ## 语法角色计数(按词典合词后)。测试用:主/谓/宾各 ≥2。

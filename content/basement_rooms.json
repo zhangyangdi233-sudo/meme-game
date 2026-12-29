@@ -1,5 +1,4 @@
 {
-  "guaranteed_exit_rules": 3,
   "vocabulary": {
     "subjects": {
       "zh": {"房间": "room", "楼梯": "stairs", "电视": "tv", "桌子": "table", "椅子": "chair", "钟": "clock"},
@@ -29,16 +28,11 @@
   ],
   "rooms": {
     "1": {
-      "words": {"zh": ["房", "间", "亮", "不", "没", "是", "出", "口", "我", "你"], "ja": ["へや", "あかるい", "ない", "でぐち", "わたし", "あなた"], "en": ["room", "lit", "not", "no", "is", "the", "exit", "I", "you"]},
-      "rules": ["light_on", "light_off", "door_exit", "stairs_exit", "tv_exit", "table_exit", "chair_exit", "clock_exit", "light_exit"],
+      "words": {"zh": ["是", "出", "口"], "ja": ["でぐち"], "en": ["is", "the", "exit"]},
+      "guaranteed_exit_rules": 1,
+      "rules": ["clock_exit"],
       "escapes": [
-        {"kind": "rule", "rule": "door_exit"},
-        {"kind": "rule", "rule": "stairs_exit"},
-        {"kind": "rule", "rule": "tv_exit"},
-        {"kind": "rule", "rule": "table_exit"},
-        {"kind": "rule", "rule": "chair_exit"},
-        {"kind": "rule", "rule": "clock_exit"},
-        {"kind": "rule", "rule": "light_exit"}
+        {"kind": "rule", "rule": "clock_exit"}
       ],
       "state": {"brightness": 1.0, "hum": 0.3, "objects": {"exit_lamp": false, "wall_clock": true}},
       "events": [
@@ -46,73 +40,32 @@
       ]
     },
     "2": {
-      "words": {"zh": ["声", "音", "在", "是", "出", "口", "不", "没", "我", "你"], "ja": ["こえ", "ある", "ない", "でぐち", "わたし", "あなた"], "en": ["voice", "here", "is", "not", "no", "the", "exit", "I", "you"]},
-      "rules": ["voice_here", "voice_gone", "table_exit", "chair_exit", "clock_exit", "light_exit", "door_exit", "stairs_exit", "tv_exit"],
+      "words": {"zh": ["是", "出", "口"], "ja": ["でぐち"], "en": ["is", "the", "exit"]},
+      "guaranteed_exit_rules": 4,
+      "xray": true,
+      "rules": ["chair_exit", "table_exit", "light_exit", "stairs_exit"],
       "escapes": [
-        {"kind": "rule", "rule": "table_exit"},
         {"kind": "rule", "rule": "chair_exit"},
-        {"kind": "rule", "rule": "clock_exit"},
+        {"kind": "rule", "rule": "table_exit"},
         {"kind": "rule", "rule": "light_exit"},
-        {"kind": "rule", "rule": "door_exit"},
         {"kind": "rule", "rule": "stairs_exit"},
-        {"kind": "rule", "rule": "tv_exit"}
-      ],
-      "state": {"brightness": 1.0, "hum": 0.3, "objects": {"exit_lamp": false, "wall_clock": true}},
-      "events": [
-        {"id": "whisper", "trigger": "entry_sealed", "delay": 2.5, "duration": 8.0, "cue": "whisper_flicker", "switch_ends": true}
-      ]
-    },
-    "3": {
-      "words": {"zh": ["地", "方", "亮", "是", "出", "口", "不", "没", "我", "你"], "ja": ["ばしょ", "あかるい", "でぐち", "ない", "わたし", "あなた"], "en": ["place", "lit", "is", "the", "exit", "not", "no", "I", "you"]},
-      "rules": ["place_lit", "place_dark", "light_exit", "door_exit", "stairs_exit", "tv_exit", "table_exit", "chair_exit", "clock_exit"],
-      "escapes": [
-        {"kind": "rule", "rule": "light_exit"},
-        {"kind": "rule", "rule": "door_exit"},
-        {"kind": "rule", "rule": "stairs_exit"},
-        {"kind": "rule", "rule": "tv_exit"},
-        {"kind": "rule", "rule": "table_exit"},
-        {"kind": "rule", "rule": "chair_exit"},
-        {"kind": "rule", "rule": "clock_exit"}
-      ],
-      "state": {"brightness": 1.0, "hum": 0.3, "objects": {"exit_lamp": false, "wall_clock": true}},
-      "events": [
-        {"id": "blackout", "trigger": "entry_sealed", "delay": 1.0, "cue": "blackout", "switch_ends": true, "during": {"lights": false, "hum": 0.0}, "after": {"brightness": 0.85, "hum": 0.0, "objects": {"scattered_chairs": true}}}
-      ]
-    },
-    "4": {
-      "words": {"zh": ["名", "字", "留", "下", "是", "出", "口", "不", "没", "我", "你"], "ja": ["なまえ", "のこる", "でぐち", "ない", "わたし", "あなた"], "en": ["name", "stays", "stay", "not", "is", "the", "exit", "I", "you"]},
-      "rules": ["name_stays", "name_leaves", "tv_exit", "table_exit", "chair_exit", "clock_exit", "light_exit", "door_exit", "stairs_exit"],
-      "escapes": [
-        {"kind": "rule", "rule": "tv_exit"},
-        {"kind": "rule", "rule": "table_exit"},
-        {"kind": "rule", "rule": "chair_exit"},
-        {"kind": "rule", "rule": "clock_exit"},
-        {"kind": "rule", "rule": "light_exit"},
-        {"kind": "rule", "rule": "door_exit"},
-        {"kind": "rule", "rule": "stairs_exit"}
-      ],
-      "door_npc": true,
-      "state": {"brightness": 0.85, "hum": 0.0, "objects": {"exit_lamp": false, "clock_wall": true}},
-      "events": [
-        {"id": "door_bang", "trigger": "left_sealed_door", "duration": 3.0, "cue": "door_bang"}
-      ]
-    },
-    "5": {
-      "words": {"zh": ["家", "在", "是", "出", "口", "不", "没", "我", "你"], "ja": ["いえ", "ある", "でぐち", "ない", "わたし", "あなた"], "en": ["home", "here", "is", "exit", "not", "no", "the", "I", "you"]},
-      "rules": ["home_here", "home_gone", "clock_exit", "light_exit", "door_exit", "stairs_exit", "tv_exit", "table_exit", "chair_exit"],
-      "escapes": [
-        {"kind": "rule", "rule": "clock_exit"},
-        {"kind": "rule", "rule": "light_exit"},
-        {"kind": "rule", "rule": "door_exit"},
-        {"kind": "rule", "rule": "stairs_exit"},
-        {"kind": "rule", "rule": "tv_exit"},
-        {"kind": "rule", "rule": "table_exit"},
-        {"kind": "rule", "rule": "chair_exit"},
         {"kind": "xray", "object": "clock"}
       ],
       "state": {"brightness": 1.0, "hum": 0.0, "objects": {"exit_lamp": false, "half_clock": true, "sunken_crts": true, "torn_tape": true}},
       "events": [
         {"id": "red_screens", "trigger": "room_center", "duration": 8.0, "cue": "red_screens"}
+      ]
+    },
+    "3": {
+      "words": {"zh": ["是", "出", "口"], "ja": ["でぐち"], "en": ["is", "the", "exit"]},
+      "guaranteed_exit_rules": 1,
+      "rules": ["door_exit"],
+      "escapes": [
+        {"kind": "rule", "rule": "door_exit"}
+      ],
+      "state": {"brightness": 0.85, "hum": 0.0, "objects": {"exit_lamp": false, "clock_wall": true}},
+      "events": [
+        {"id": "door_bang", "trigger": "left_sealed_door", "duration": 3.0, "cue": "door_bang"}
       ]
     }
   }

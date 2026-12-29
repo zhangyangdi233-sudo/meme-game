@@ -13,7 +13,9 @@ const SUPPORTED_LOCALES := ["zh", "ja", "en"]
 const CRT_FOCUS_LINE_COUNT := 7
 ## The steps of round one's CRT lesson that show a caption (`CrtLesson`); kept here so the catalog checks them without
 ## loading the lesson.
-const CRT_LESSON_STEPS := ["post", "collect", "notebook", "compose", "publish"]
+const CRT_LESSON_STEPS := ["post", "collect", "notebook", "compose", "publish", "exit"]
+## What the opening's movement hint says under its keys.
+const MOVEMENT_HINT_KEYS := ["forward", "back", "sides", "sprint"]
 
 
 static func load_catalog(path: String = CATALOG_PATH) -> Dictionary:
@@ -23,7 +25,6 @@ static func load_catalog(path: String = CATALOG_PATH) -> Dictionary:
 			"_path": path,
 			"opening_speaker": {},
 			"opening": [],
-			"demo_end": {},
 			"epilogue": [],
 			"doctor": [],
 			"prerequisite_items": [],
@@ -75,6 +76,12 @@ static func crt_focus_hint(locale_code: String = "zh", path: String = CATALOG_PA
 	return _text(load_catalog(path).get("crt_focus_hint", {}), locale_code)
 
 
+## The word under one key of the opening's movement hint (`MOVEMENT_HINT_KEYS`).
+static func movement_hint(key: String, locale_code: String = "zh", path: String = CATALOG_PATH) -> String:
+	var words: Variant = load_catalog(path).get("movement_hint", {})
+	return _text((words as Dictionary).get(key, {}) if words is Dictionary else {}, locale_code)
+
+
 ## The caption of one step of round one's CRT lesson (`CrtLesson.STEPS`), or empty when it has none. A `%s` in it
 ## stands for the lesson's words.
 static func crt_lesson_caption(step: String, locale_code: String = "zh", path: String = CATALOG_PATH) -> String:
@@ -82,11 +89,6 @@ static func crt_lesson_caption(step: String, locale_code: String = "zh", path: S
 	if not captions is Dictionary or not (captions as Dictionary).has(step):
 		return ""
 	return _text(captions[step], locale_code)
-
-
-## The demo end screen's line.
-static func demo_end_text(locale_code: String = "zh", path: String = CATALOG_PATH) -> String:
-	return _text(load_catalog(path).get("demo_end", {}), locale_code)
 
 
 static func epilogue_lines(locale_code: String = "zh", path: String = CATALOG_PATH) -> Array:
@@ -175,6 +177,9 @@ static func validate(path: String = CATALOG_PATH) -> Dictionary:
 		problems.append("opening knock cue should sit on line %d" % ChapterOneProgressScript.KNOCK_LINE_INDEX)
 	_validate_line_list(catalog.get("crt_focus", []), "crt focus", CRT_FOCUS_LINE_COUNT, problems)
 	_validate_localized_field(catalog.get("crt_focus_hint", {}), "crt focus hint", problems)
+	var movement: Variant = catalog.get("movement_hint", {})
+	for key in MOVEMENT_HINT_KEYS:
+		_validate_localized_field((movement as Dictionary).get(key) if movement is Dictionary else null, "movement hint %s" % key, problems)
 	var lesson: Variant = catalog.get("crt_lesson", {})
 	for step in CRT_LESSON_STEPS:
 		_validate_localized_field((lesson as Dictionary).get(step) if lesson is Dictionary else null, "crt lesson %s" % step, problems)

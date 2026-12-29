@@ -2,8 +2,7 @@ extends SceneTree
 ## The portal in the whole game (planner's design of 2026-10-31; "hold X for three seconds", 2026-11-20). In a basement
 ## round, X held shows the white door's passage through a frame in the middle of the view; held for three seconds the
 ## frame stays in the room; walking into it leaves the round for the passage, where the view goes on from where it was;
-## the white door's light then leads to the next round. A run goes through once: a frame fixed afterwards is a flat
-## print and no way out.
+## the white door's light then leads to the next round. Only round two has one (planner, 2026-12-17).
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
 const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
@@ -43,41 +42,44 @@ func _run() -> void:
 	game_root._locale.set_locale("zh")
 	game_root.new_game()
 	await process_frame
-	await _test_round_ones_frame_waits_for_the_lesson(game_root)
+	await _test_rounds_one_and_three_have_no_xray(game_root)
 	await _test_a_frame_held_up_to_a_wall_is_walked_into_at_the_wall(game_root)
 	await _test_the_terminal_takes_the_portal_away(game_root)
 	await _test_x_held_looks_into_the_passage_and_three_seconds_fix_it(game_root)
 	await _test_walking_into_the_portal_leaves_the_round_for_the_passage(game_root)
 	await _test_the_white_door_leads_to_the_next_round(game_root)
-	await _test_a_used_up_portal_fixes_as_a_print(game_root)
-	await _test_the_fifth_rounds_portal_leads_where_its_passage_does(game_root)
 	Input.action_release("reality_xray")
 	Input.action_release("reality_forward")
 	game_root.queue_free()
 	await process_frame
 
 
-func _test_round_ones_frame_waits_for_the_lesson(game_root) -> void:
-	await _jump(game_root, 1)
-	var adapter = game_root._reality_scene_adapter
-	await _stand(game_root, Vector3(0.6, 0.05, 2.4), 0.0)
-	Input.action_press("reality_xray")
-	for frame in 4:
-		await process_frame
-	var portal := _stage(game_root).get_node_or_null("BasementPortal") as BasementPortal
-	_assert_true(portal != null and portal.state() == BasementPortal.STATE_PREVIEW, "round one's X-ray should still look into the passage")
-	game_root._portal_held = game_root.PORTAL_HOLD_SECONDS - 0.02
-	for frame in 6:
-		await process_frame
-	_assert_true(not adapter.portal_fixed() and game_root._portal_held == 0.0, "round one's frame should not stay before the lesson's post")
-	await _let_go(game_root)
+## The demo lets X look in round two only (planner, 2026-12-17): in the others the key does nothing at all.
+func _test_rounds_one_and_three_have_no_xray(game_root) -> void:
+	for round_number: int in [1, 3]:
+		await _jump(game_root, round_number)
+		var adapter = game_root._reality_scene_adapter
+		await _stand(game_root, Vector3(0.6, 0.05, 2.4), 0.0)
+		Input.action_press("reality_xray")
+		for frame in 4:
+			await process_frame
+		_assert_true(not game_root._xray_tint.visible, "X should not tint round %d" % round_number)
+		# The last round keeps the dream ready behind a portal node of its own, which frames nothing.
+		var portal := _stage(game_root).get_node_or_null("BasementPortal") as BasementPortal
+		_assert_true((portal == null or portal.state() == BasementPortal.STATE_NONE) and game_root._portal_held == 0.0, "X should frame no portal in round %d" % round_number)
+		game_root._portal_held = game_root.PORTAL_HOLD_SECONDS - 0.02
+		for frame in 6:
+			await process_frame
+		_assert_true(not adapter.portal_fixed(), "no portal should be fixed in round %d" % round_number)
+		await _let_go(game_root)
 
 
 func _test_a_frame_held_up_to_a_wall_is_walked_into_at_the_wall(game_root) -> void:
 	await _jump(game_root, 2)
 	var adapter = game_root._reality_scene_adapter
-	# Facing the east wall (x = 3.2) from 0.7 m: nearer than where the other world would begin.
-	await _stand(game_root, Vector3(2.5, 0.05, -1.0), -90.0)
+	# Facing the east wall (x = 3.2) from 0.7 m, between the solid sunken screens: nearer than where the other world would
+	# begin.
+	await _stand(game_root, Vector3(2.5, 0.05, -2.2), -90.0)
 	await _fix(game_root)
 	var material := (_stage(game_root).get_node("BasementPortal/PortalWindow") as MeshInstance3D).material_override as ShaderMaterial
 	var near := float(material.get_shader_parameter("frame_near"))
@@ -232,60 +234,6 @@ func _test_the_white_door_leads_to_the_next_round(game_root) -> void:
 	for frame in 4:
 		await process_frame
 	_assert_true(Harness.find_node_by_name(game_root, "BasementRoom") != null, "the next round's room should be built once the white door is walked through")
-
-
-func _test_a_used_up_portal_fixes_as_a_print(game_root) -> void:
-	var adapter = game_root._reality_scene_adapter
-	await _stand(game_root, Vector3(0.6, 0.05, 2.4), 0.0)
-	Input.action_press("reality_xray")
-	for frame in 3:
-		await process_frame
-	game_root._portal_held = game_root.PORTAL_HOLD_SECONDS - 0.02
-	for frame in 4:
-		await process_frame
-		if adapter.portal_fixed():
-			break
-	if not adapter.portal_fixed():
-		await create_timer(0.1).timeout
-		await process_frame
-	Input.action_release("reality_xray")
-	await process_frame
-	_assert_true(adapter.portal_fixed() and _stage(game_root).portal_flat(), "after its one use the portal should fix as a flat print")
-	adapter.player.position = Vector3(0.6, 0.05, 0.8)
-	adapter.player.velocity = Vector3.ZERO
-	for frame in 4:
-		await physics_frame
-		await process_frame
-	_assert_eq(ProgressScript.round_of(game_root.game.chapter_one_progress), 3, "nobody walks out through a print")
-
-
-func _test_the_fifth_rounds_portal_leads_where_its_passage_does(game_root) -> void:
-	# A jump gives the run its portal back.
-	await _jump(game_root, 5)
-	var adapter = game_root._reality_scene_adapter
-	await _stand(game_root, Vector3(0.6, 0.05, 2.4), 0.0)
-	Input.action_press("reality_xray")
-	for frame in 3:
-		await process_frame
-	game_root._portal_held = game_root.PORTAL_HOLD_SECONDS - 0.02
-	for frame in 4:
-		await process_frame
-		if adapter.portal_fixed():
-			break
-	if not adapter.portal_fixed():
-		await create_timer(0.1).timeout
-		await process_frame
-	Input.action_release("reality_xray")
-	await process_frame
-	_assert_true(adapter.portal_fixed() and not _stage(game_root).portal_flat(), "the fifth round's portal should be a way through after a jump")
-	adapter.player.position = Vector3(0.6, 0.05, 0.8)
-	adapter.player.velocity = Vector3.ZERO
-	for frame in 4:
-		await physics_frame
-		await process_frame
-	_assert_eq(ProgressScript.phase_of(game_root.game.chapter_one_progress), ProgressScript.PHASE_PASSAGE, "the fifth round's portal should lead into the passage")
-	_assert_eq(str(game_root.game.chapter_one_progress.get("passage_to")), ProgressScript.PHASE_DEMO_END, "the fifth round's passage should lead to the demo's end")
-	_assert_eq(ProgressScript.passage_round(game_root.game.chapter_one_progress), 0, "the fifth round's passage leads to no further round")
 
 
 ## Holds X until the frame is fixed (the count is put just short of its end), then lets go.

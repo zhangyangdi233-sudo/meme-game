@@ -46,7 +46,7 @@ func _capture() -> void:
 	for value in args.slice(1):
 		rounds.append(int(value))
 	if rounds.is_empty():
-		rounds = [1, 2, 3, 4, 5]
+		rounds = [1, 2, 3]
 	root.size = VIEW_SIZE
 	for round_number in rounds:
 		var room := RoomContentScript.room(round_number)

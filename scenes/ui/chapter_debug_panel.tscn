@@ -14,7 +14,7 @@ anchors_preset = 0
 offset_left = 24.0
 offset_top = 24.0
 offset_right = 324.0
-offset_bottom = 184.0
+offset_bottom = 264.0
 mouse_filter = 2
 theme = SubResource("Theme_debug")
 script = ExtResource("1_root")
@@ -86,14 +86,17 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "3"
 
-[node name="ChapterDebugRound4Button" type="Button" parent="ChapterDebugStack/ChapterDebugRoundRow"]
+[node name="ChapterDebugDreamButton" type="Button" parent="ChapterDebugStack"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-text = "4"
+text = "跳到梦里，电梯就要来了"
 
-[node name="ChapterDebugRound5Button" type="Button" parent="ChapterDebugStack/ChapterDebugRoundRow"]
+[node name="ChapterDebugHiddenFloorToggle" type="CheckBox" parent="ChapterDebugStack"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-text = "5"
+theme_override_colors/font_color = Color(0.0627451, 0.078431375, 0.05882353, 1)
+theme_override_colors/font_hover_color = Color(0.0627451, 0.078431375, 0.05882353, 1)
+theme_override_colors/font_pressed_color = Color(0.0627451, 0.078431375, 0.05882353, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.0627451, 0.078431375, 0.05882353, 1)
+text = "电梯：显现 4 楼按钮"
+metadata/palette_role = "ink"

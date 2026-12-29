@@ -1,0 +1,492 @@
+{
+  "_": "What the narrator says about any thing on any floor. Words are parted by '/'; {name} is the thing, {word} what it was made into. '*' marks the word that carries the change: whoever takes it has the thing back as it was.",
+  "plain": {
+    "zh": "这/是/{name}/。",
+    "ja": "これは/{name}/だ/。",
+    "en": "This/is/a/{name}/."
+  },
+  "robbed": {
+    "zh": "那是/……/。/你/拿走/了/它/的/名字/。",
+    "ja": "それは/……/。/あなた/が/その/名前/を/取った/。",
+    "en": "That/is/a/…/./You/took/its/name/."
+  },
+  "changed": {
+    "light+": {
+      "zh": "{name}/*亮着/。/我/没/碰/过/。",
+      "ja": "{name}/が/*ついている/。/触って/いない/。",
+      "en": "The/{name}/is/*lit/./I/never/touched/it/."
+    },
+    "light-": {
+      "zh": "{name}/*灭了/。/我/看不见/你/了/。",
+      "ja": "{name}/が/*暗い/。/あなた/が/見えない/。",
+      "en": "The/{name}/is/*dark/./I/can no longer see/you/."
+    },
+    "open+": {
+      "zh": "{name}/*开着/。/是/你/推/的/？",
+      "ja": "{name}/が/*開いている/。/押した/の/は/あなた/？",
+      "en": "The/{name}/is/*open/./Was/it/you/?"
+    },
+    "open-": {
+      "zh": "{name}/*关着/。/我/听见/了/。",
+      "ja": "{name}/が/*閉まっている/。/聞こえた/。",
+      "en": "The/{name}/is/*shut/./I/heard/that/."
+    },
+    "size+": {
+      "zh": "{name}/太/*大/了/。/我/退/不/出去/。",
+      "ja": "{name}/が/*大きい/。/大きすぎる/。",
+      "en": "The/{name}/is/too/*big/./I/cannot/step/around/it/."
+    },
+    "size-": {
+      "zh": "{name}/*小/了/。/你/满意/吗/？",
+      "ja": "{name}/が/*小さい/。/満足/した/？",
+      "en": "The/{name}/is/*small/./Happy/?"
+    },
+    "tall+": {
+      "zh": "{name}/变/*高/了/。/我/量过/。",
+      "ja": "{name}/が/*高い/。/測った/から/わかる/。",
+      "en": "The/{name}/is/*tall/./I/measured/."
+    },
+    "tall-": {
+      "zh": "{name}/变/*矮/了/。/像/在/听/你/说话/。",
+      "ja": "{name}/が/*低い/。/しゃがんだ/みたい/。",
+      "en": "The/{name}/is/*low/./Like/something/kneeling/."
+    },
+    "long+": {
+      "zh": "{name}/变/*长/了/。/尽头/呢/？",
+      "ja": "{name}/が/*長い/。/終わり/は/？",
+      "en": "The/{name}/is/*long/./Where/does/it/end/?"
+    },
+    "long-": {
+      "zh": "{name}/变/*短/了/。/我/少/走/几步/。",
+      "ja": "{name}/が/*短い/。/助かる/。",
+      "en": "The/{name}/is/*short/./That/saves/me/a/walk/."
+    },
+    "up+": {
+      "zh": "{name}/*浮起来/了/。/重量/呢/？",
+      "ja": "{name}/が/*浮いている/。/重さ/は/どこ/？",
+      "en": "The/{name}/*floats/./Where/did/its/weight/go/?"
+    },
+    "up-": {
+      "zh": "{name}/*掉下来/了/。/我/就/知道/。",
+      "ja": "{name}/が/*落ちた/。/やっぱり/。",
+      "en": "The/{name}/*fell/./I/knew/it/would/."
+    },
+    "turned+": {
+      "zh": "{name}/*倒着/。/还是/你/倒着/？",
+      "ja": "{name}/が/*逆さま/。/それとも/あなた/が/？",
+      "en": "The/{name}/is/*upside down/./Or/you/are/."
+    },
+    "sound+": {
+      "zh": "{name}/*响着/。/它/在/叫/你/的/名字/。",
+      "ja": "{name}/が/*鳴っている/。/あなた/の/名前/だ/。",
+      "en": "The/{name}/*rings/./It/has/your/name/."
+    },
+    "sound-": {
+      "zh": "{name}/*安静/了/。/我/不/习惯/。",
+      "ja": "{name}/は/*静か/。/慣れない/。",
+      "en": "The/{name}/is/*quiet/./I/am/not/used/to/it/."
+    },
+    "moves+": {
+      "zh": "{name}/会/*动/。/你/一/看/，/它/就/停/。",
+      "ja": "{name}/が/*動く/。/見る/と/、/止まる/。",
+      "en": "The/{name}/*moves/./You/look/,/it/stops/."
+    },
+    "moves-": {
+      "zh": "{name}/*停/了/。/几点/停/的/，/我/不/说/。",
+      "ja": "{name}/が/*止まった/。/いつ/か/は/言わない/。",
+      "en": "The/{name}/*stopped/./I/will/not/say/when/."
+    },
+    "near+": {
+      "zh": "{name}/*近/了/。/我/没/推/。",
+      "ja": "{name}/が/*近い/。/押して/いない/。",
+      "en": "The/{name}/is/*close/./I/did/not/push/it/."
+    },
+    "near-": {
+      "zh": "{name}/*远/了/。/它/怕/你/。",
+      "ja": "{name}/が/*遠い/。/あなた/が/怖い/の/。",
+      "en": "The/{name}/is/*far/./It/fears/you/."
+    },
+    "right+": {
+      "zh": "{name}/*正/了/。/看/惯/了/反而/难受/。",
+      "ja": "{name}/が/*まっすぐ/。/落ち着かない/。",
+      "en": "The/{name}/is/*straight/./I/miss/the/slant/."
+    },
+    "right-": {
+      "zh": "{name}/*歪/了/。/看/久/了/，/会/觉得/是/你/。",
+      "ja": "{name}/が/*傾いた/。/見て/いる/と/、/自分/が/そうなる/。",
+      "en": "The/{name}/is/*crooked/./Look/long/enough/and/it/is/you/."
+    },
+    "alive+": {
+      "zh": "{name}/在/*呼吸/。/你/先/别/说话/。",
+      "ja": "{name}/が/*息をする/。/静かに/。",
+      "en": "The/{name}/is/*breathing/./Do/not/talk/."
+    },
+    "alive-": {
+      "zh": "{name}/*死了/。/本来/也/没有/活/过/。",
+      "ja": "{name}/は/*死んでいる/。/もとから/だ/。",
+      "en": "The/{name}/is/*dead/./It/never/was/alive/."
+    },
+    "there-": {
+      "zh": "{name}/*没了/。/位置/还在/。",
+      "ja": "{name}/が/*消えた/。/場所/だけ/が/残った/。",
+      "en": "The/{name}/is/*gone/./Its/place/is/still here/."
+    },
+    "many+": {
+      "zh": "{name}/有/*很多/。/哪/一个/是/原来/的/？",
+      "ja": "{name}/が/*たくさん/ある/。/どれ/が/もと/の/？",
+      "en": "There/are/*many/{name}/./Which/one/was/first/?"
+    },
+    "colour": {
+      "zh": "{name}/是/*{word}/的/。/洗/不/掉/。",
+      "ja": "{name}/が/*{word}/。/洗って/も/落ちない/。",
+      "en": "The/{name}/is/*{word}/./It/will/not/wash/out/."
+    },
+    "exit": {
+      "zh": "{name}/是/*出口/。/……/是/你/让/我/说/的/。",
+      "ja": "{name}/は/*出口/だ/。/……/言わせた/の/は/あなた/。",
+      "en": "The/{name}/is/an/*exit/./…/You/made/me/say/it/."
+    },
+    "no_exit": {
+      "zh": "{name}/*不是/出口/。/本来/是/。",
+      "ja": "{name}/は/出口/*ではない/。/もと/は/そう/だった/。",
+      "en": "The/{name}/*is not/an/exit/./It/was/."
+    },
+    "role": {
+      "zh": "{name}/是/*{word}/。/你/说/了/算/。",
+      "ja": "{name}/は/*{word}/だ/。/言った/とおり/に/。",
+      "en": "The/{name}/is/a/*{word}/./As/you/say/."
+    }
+  },
+  "long_things": [
+    "corridor",
+    "road",
+    "stairs",
+    "curtain",
+    "carpet",
+    "floor",
+    "wall"
+  ],
+  "says": {
+    "what_is_that": [
+      {
+        "zh": "你/手上/拿/的/是/什么/——",
+        "ja": "手/に/持っている/の/は/何/——",
+        "en": "What/is/that/in/your/hand/—"
+      },
+      {
+        "zh": "那/是/我/的/话/——",
+        "ja": "それ/は/私/の/言葉/——",
+        "en": "Those/are/my/words/—"
+      },
+      {
+        "zh": "把/那个/放下/——",
+        "ja": "それ/を/置いて/——",
+        "en": "Put/that/down/—"
+      }
+    ],
+    "unknown": [
+      {
+        "zh": "……/这/句/我/念/不/通/。",
+        "ja": "……/これ/は/読めない/。",
+        "en": "…/I/cannot/read/that/."
+      },
+      {
+        "zh": "字/是/我/的/，/话/不是/。",
+        "ja": "字/は/私/の/。/文/に/なっていない/。",
+        "en": "My/words/,/but/no/sentence/."
+      }
+    ],
+    "not_here": [
+      {
+        "zh": "这里/没有/{name}/。",
+        "ja": "ここ/に/{name}/は/ない/。",
+        "en": "There/is/no/{name}/here/."
+      },
+      {
+        "zh": "{name}/？/你/在/说/哪里/？",
+        "ja": "{name}/？/どこ/の/話/？",
+        "en": "A/{name}/?/Where/do/you/think/you/are/?"
+      }
+    ],
+    "already": [
+      {
+        "zh": "它/本来/就是/这样/。",
+        "ja": "もとから/そう/だ/。",
+        "en": "It/always/was/like/that/."
+      }
+    ],
+    "cannot": [
+      {
+        "zh": "{word}/？/念/我/会/念/，/别的/做/不/到/。",
+        "ja": "{word}/？/読める/けど/、/それ/だけ/だ/。",
+        "en": "{word}/?/I/can/read/it/./That/is/all/."
+      },
+      {
+        "zh": "{word}/——/你/自己/懂/吗/？",
+        "ja": "{word}/——/自分/で/わかる/の/？",
+        "en": "{word}/—/do/you/know/what/it/does/?"
+      }
+    ],
+    "no_way": [
+      {
+        "zh": "那样/就/没有/出口/了/。/连/我/也/走/不/掉/。",
+        "ja": "それ/では/出口/が/なくなる/。/私/も/困る/。",
+        "en": "Then/there/would/be/no/exit/./Not/even/for/me/."
+      }
+    ],
+    "not_so": [
+      {
+        "zh": "它/不/听/你/的/。",
+        "ja": "言うこと/を/聞かない/。",
+        "en": "It/does/not/listen/to/you/."
+      }
+    ],
+    "after": [
+      {
+        "zh": "……/刚才/那/句/不是/我/说/的/。",
+        "ja": "……/今/の/は/私/じゃない/。",
+        "en": "…/That/was/not/me/speaking/."
+      }
+    ],
+    "hint_1": [
+      {
+        "zh": "门/是/门/，/出口/是/出口/。/别/弄混/了/。",
+        "ja": "ドア/は/ドア/だ/。/出口/は/出口/だ/。/混ぜる/な/。",
+        "en": "A/door/is/a/door/./An/exit/is/an/exit/."
+      }
+    ],
+    "hint_2": [
+      {
+        "zh": "你/想/让/我/说/，/门/是/出口/。/我/不/说/。",
+        "ja": "ドア/は/出口/だ/と/、/言わせたい/の/。/言わない/。",
+        "en": "You/want/me/to/say/the/door/is/an/exit/./I/will/not/."
+      }
+    ],
+    "hint_3": [
+      {
+        "zh": "门/是/出口/。/……/我/说漏/了/。",
+        "ja": "ドア/は/出口/だ/。/……/言って/しまった/。",
+        "en": "The/door/is/an/exit/./…/Oh/."
+      }
+    ],
+    "hint_open": [
+      {
+        "zh": "出口/就/在/那里/。/你/还/在/等/什么/？",
+        "ja": "出口/は/そこ/に/ある/。/何/を/待っている/の/？",
+        "en": "The/exit/is/right/there/./What/are/you/waiting/for/?"
+      }
+    ]
+  },
+  "hints": {
+    "grab": {
+      "zh": [
+        "按住右键",
+        "抓走他的一个字"
+      ],
+      "ja": [
+        "右クリック長押し",
+        "言葉をひとつ奪う"
+      ],
+      "en": [
+        "Hold right mouse",
+        "take one of his words"
+      ]
+    },
+    "book": {
+      "zh": [
+        "Tab",
+        "打开笔记本"
+      ],
+      "ja": [
+        "Tab",
+        "ノートを開く"
+      ],
+      "en": [
+        "Tab",
+        "open the notebook"
+      ]
+    },
+    "frame": {
+      "zh": [
+        "按住左键",
+        "把字拖进框里"
+      ],
+      "ja": [
+        "左クリック長押し",
+        "言葉を枠へ運ぶ"
+      ],
+      "en": [
+        "Hold left mouse",
+        "drag words into the frame"
+      ]
+    },
+    "tear": {
+      "zh": [
+        "F",
+        "撕下这一句"
+      ],
+      "ja": [
+        "F",
+        "この文を破り取る"
+      ],
+      "en": [
+        "F",
+        "tear the sentence out"
+      ]
+    },
+    "press": {
+      "zh": [
+        "F",
+        "按到他的话上"
+      ],
+      "ja": [
+        "F",
+        "彼の言葉に貼る"
+      ],
+      "en": [
+        "F",
+        "press it over his words"
+      ]
+    },
+    "leave": {
+      "zh": [
+        "F",
+        "离开"
+      ],
+      "ja": [
+        "F",
+        "出る"
+      ],
+      "en": [
+        "F",
+        "leave"
+      ]
+    },
+    "read": {
+      "zh": [
+        "F",
+        "拿起来看"
+      ],
+      "ja": [
+        "F",
+        "手に取る"
+      ],
+      "en": [
+        "F",
+        "pick it up"
+      ]
+    },
+    "rip": {
+      "zh": [
+        "按住左键",
+        "把字撕下来"
+      ],
+      "ja": [
+        "左クリック長押し",
+        "言葉を破り取る"
+      ],
+      "en": [
+        "Hold left mouse",
+        "tear a word out"
+      ]
+    },
+    "fish": {
+      "zh": [
+        "按住右键",
+        "伸手进去"
+      ],
+      "ja": [
+        "右クリック長押し",
+        "手を入れる"
+      ],
+      "en": [
+        "Hold right mouse",
+        "reach inside"
+      ]
+    },
+    "pry": {
+      "zh": [
+        "按住右键",
+        "撬下来"
+      ],
+      "ja": [
+        "右クリック長押し",
+        "はがす"
+      ],
+      "en": [
+        "Hold right mouse",
+        "pry it off"
+      ]
+    },
+    "down": {
+      "zh": [
+        "F",
+        "放下"
+      ],
+      "ja": [
+        "F",
+        "置く"
+      ],
+      "en": [
+        "F",
+        "put it down"
+      ]
+    },
+    "turn": {
+      "zh": [
+        "A  D",
+        "翻页"
+      ],
+      "ja": [
+        "A  D",
+        "ページをめくる"
+      ],
+      "en": [
+        "A  D",
+        "turn the page"
+      ]
+    },
+    "ear": {
+      "zh": [
+        "按住右键",
+        "接住听见的字"
+      ],
+      "ja": [
+        "右クリック長押し",
+        "聞こえた字をつかむ"
+      ],
+      "en": [
+        "Hold right mouse",
+        "catch what you heard"
+      ]
+    },
+    "keep": {
+      "zh": [
+        "F",
+        "收进笔记本"
+      ],
+      "ja": [
+        "F",
+        "ノートにしまう"
+      ],
+      "en": [
+        "F",
+        "keep it"
+      ]
+    },
+    "dive": {
+      "zh": [
+        "F",
+        "伸手进去"
+      ],
+      "ja": [
+        "F",
+        "手を入れる"
+      ],
+      "en": [
+        "F",
+        "reach inside"
+      ]
+    }
+  }
+}

@@ -20,7 +20,6 @@ const DOLL_PORTRAIT_WORLD_HEIGHT := 0.96
 const WORLD_LENGTH_SCALE := 5.0
 const LOT_SPACING := 9.4 * WORLD_LENGTH_SCALE
 const LOT_WIDTH := 7.4
-const LOT_DEPTH := 6.8
 const STREET_WIDTH := 14.0
 const SUNLIT_CROSSROAD_OPENING := STREET_WIDTH + 2.0
 const SUNLIT_CROSSROAD_ARM_LENGTH := 43.2
@@ -29,8 +28,6 @@ const SUNLIT_EDGE_WALL_HEIGHT := 5.9
 const SUNLIT_EDGE_WALL_THICKNESS := 0.68
 const MIN_MAP_WIDTH := 34.0
 const MIN_MAP_LENGTH := 46.0 * WORLD_LENGTH_SCALE
-const MAP_END_MARGIN := 12.0 * WORLD_LENGTH_SCALE
-const WALL_HEIGHT := 3.4
 const AIR_WALL_HEIGHT := 6.0
 const AIR_WALL_THICKNESS := 0.5
 const FLOOR_TWO_DISC_SEGMENTS := 96
@@ -2051,48 +2048,6 @@ func _build_road_markings(parent: Node3D, palette: Dictionary) -> void:
 				palette,
 				false
 			)
-
-
-func _build_street_lot(parent: Node3D, room_index: int, center: Vector3, side: float, palette: Dictionary) -> void:
-	var room := Node3D.new()
-	room.name = "Room%02d" % room_index
-	room.set_meta("room_index", room_index)
-	room.set_meta("street_lot", true)
-	parent.add_child(room)
-
-	var facade_height := WALL_HEIGHT + float((room_index + built_floor) % 3) * 0.55
-	_add_box(room, "LotPad", Vector3(LOT_DEPTH, 0.045, LOT_WIDTH), center + Vector3(0.0, 0.025, 0.0), "lot_floor", palette, false)
-	_add_box(
-		room,
-		"BackFacade",
-		Vector3(0.34, facade_height, LOT_WIDTH),
-		center + Vector3(side * LOT_DEPTH * 0.5, facade_height * 0.5, 0.0),
-		"wall_dark" if room_index % 2 == 0 else "wall",
-		palette,
-		true
-	)
-	_add_box(
-		room,
-		"Canopy",
-		Vector3(LOT_DEPTH * 0.72, 0.14, LOT_WIDTH * 0.68),
-		center + Vector3(side * 0.70, 2.55 + float(room_index % 2) * 0.22, 0.0),
-		"ceiling",
-		palette,
-		true
-	)
-	for edge in [-1.0, 1.0]:
-		_add_box(
-			room,
-			"Frame%s" % ("North" if edge < 0.0 else "South"),
-			Vector3(0.28, 2.55, 0.28),
-			center + Vector3(-side * (LOT_DEPTH * 0.5 - 0.72), 1.275, edge * (LOT_WIDTH * 0.34)),
-			"accent",
-			palette,
-			true
-		)
-
-	if (room_index + built_floor) % 4 == 0:
-		_add_box(room, "EmptyPlinth", Vector3(0.72, 0.42, 0.72), center + Vector3(-side * 1.25, 0.21, 0.14), "wall_dark", palette, false)
 
 
 func _build_air_walls(parent: Node3D) -> void:

@@ -1,0 +1,11 @@
+shader_type spatial;
+render_mode cull_disabled, specular_occlusion_disabled;
+#include "res://shaders/hotel/hotel_surface.gdshaderinc"
+#define AMOUNT_1 0.112
+#define TINT vec3(0.5, 0.5, 0.5)
+#define AMOUNT_2 0.08
+#define AMOUNT_3 0.33
+#define AMOUNT_4 0.01
+#define AMOUNT_5 0.02
+#include "res://shaders/hotel_kinds/vertex_2.gdshaderinc"
+#include "res://shaders/hotel_kinds/rm_steel.gdshaderinc"

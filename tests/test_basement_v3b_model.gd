@@ -1,7 +1,7 @@
 extends SceneTree
 ## #128: the basement is the v3b model as the planner made it. Its own materials show untouched, its Blender preview
 ## lamps do not blow the room out, the clutter is cut down to the tables, two chairs and the phone, the door under the
-## landing is the model's taped door (it still holds the player out), and only round five has some of its tape torn off.
+## landing is the model's taped door (it still holds the player out), and only round two has some of its tape torn off.
 
 const RealitySceneAdapterScript = preload("res://scripts/world/reality_scene_adapter.gd")
 const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
@@ -25,11 +25,11 @@ func _init() -> void:
 
 func _main() -> void:
 	RegistryScript.bind(ServiceKeysScript.UI_EVENT_BUS, GameEventBusScript.new())
-	await _test_the_model_shows_its_own_materials()
+	await _test_the_model_wears_the_real_rooms_materials()
 	await _test_no_lamp_carries_the_preview_watts()
 	await _test_the_clutter_is_cut_to_the_tables_two_chairs_and_the_phone()
 	await _test_the_sealed_door_is_the_models_taped_door()
-	await _test_only_round_five_has_its_tape_torn()
+	await _test_only_round_two_has_its_tape_torn()
 	RegistryScript.clear()
 	if _failures.is_empty():
 		print("basement v3b model tests passed")
@@ -40,19 +40,25 @@ func _main() -> void:
 		quit(1)
 
 
-func _test_the_model_shows_its_own_materials() -> void:
+func _test_the_model_wears_the_real_rooms_materials() -> void:
 	var adapter = await _adapter(1)
 	var model := _stage(adapter).find_child("BasementRoom", false, false) as Node3D
 	_assert_true(model != null and model.find_child("AssetVersion_v3b", true, false) != null, "the basement should be the v3b model")
 	var checked := 0
+	var light_maps := 0
 	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 		if not _retextured(mesh.name):
 			continue
 		checked += 1
-		_assert_true(mesh.material_override == null and mesh.get_surface_override_material(0) == null, "%s should keep the model's material" % mesh.name)
-		var material := mesh.get_active_material(0) as BaseMaterial3D
-		_assert_true(material != null and material.resource_name.begins_with("V3B_"), "%s should wear a v3b material: %s" % [mesh.name, material.resource_name if material else "none"])
-		_assert_true(material != null and material.normal_enabled and material.normal_texture != null, "%s should keep its baked normal map" % mesh.name)
+		# The room has been made to look real (planner, 2026-12-16): its shell wears `BasementReal`'s materials, with the
+		# lamps' light baked for it.
+		var material := mesh.get_active_material(0) as ShaderMaterial
+		_assert_true(material != null and material.shader.resource_path.begins_with("res://shaders/basement_"), "%s should wear one of the real basement's materials" % mesh.name)
+		_assert_true(material != null and material.get_shader_parameter("light_cubes") != null, "%s should have the room's baked light" % mesh.name)
+		if material != null and bool(material.get_shader_parameter("mapped")):
+			light_maps += 1
+			_assert_true(mesh.mesh.surface_get_format(0) & Mesh.ARRAY_FORMAT_TEX_UV2 != 0, "%s should have a light map's place" % mesh.name)
+	_assert_true(light_maps >= 10, "most of the shell should have light maps: %d" % light_maps)
 	_assert_true(checked >= 10, "the walls, ceilings, floor and stairwell should all be checked: %d" % checked)
 	# The model still carries the arrows of an older X-ray tutorial, marked hidden from the normal view.
 	for node: Node in model.find_children("*", "Node3D", true, false):
@@ -107,7 +113,8 @@ func _test_the_clutter_is_cut_to_the_tables_two_chairs_and_the_phone() -> void:
 
 
 func _test_the_sealed_door_is_the_models_taped_door() -> void:
-	for round_number: int in [1, 2, 4]:
+	# Rounds whose tape is whole: round two's is torn.
+	for round_number: int in [1, 3]:
 		var adapter = await _adapter(round_number)
 		var stage := _stage(adapter)
 		for part: String in ["StairCloset_Door", "StairCloset_Knob", "StairCloset_Tape"]:
@@ -125,12 +132,12 @@ func _test_the_sealed_door_is_the_models_taped_door() -> void:
 			var door: Vector3 = ChapterOneStage.SEALED_DOOR_ANCHOR
 			adapter.player.position = Vector3(door.x + 0.35, 0.05, door.z + 0.5)
 			adapter.refresh_nearby_actor(_deps(round_number))
-			# The demo has no NPC (planner, 2026-11-16); round four's door answers only after its bang (2026-11-20).
+			# The demo has no NPC (planner, 2026-11-16); the last round's door answers only after its bang (2026-11-20).
 			_assert_true(str(adapter.nearby_outcome().get("action", "")) != "converse", "round %d's door should offer no conversation before any bang" % round_number)
 		await _free(adapter)
 
 
-func _test_only_round_five_has_its_tape_torn() -> void:
+func _test_only_round_two_has_its_tape_torn() -> void:
 	var intact_triangles := 0
 	for round_number in range(1, ProgressScript.BASEMENT_ROUND_COUNT + 1):
 		var adapter = await _adapter(round_number)
@@ -138,12 +145,12 @@ func _test_only_round_five_has_its_tape_torn() -> void:
 		var tape := stage.find_child("StairCloset_Tape", true, false) as MeshInstance3D
 		var torn := stage.find_child("TornTape", true, false) as Node3D
 		_assert_true(torn != null, "round %d should have the torn tape ready" % round_number)
-		if round_number < 5:
+		if round_number != 2:
 			_assert_true(tape.is_visible_in_tree() and not torn.is_visible_in_tree(), "round %d's tape should be whole" % round_number)
 			intact_triangles = _triangles(tape)
 			await _free(adapter)
 			continue
-		_assert_true(not tape.is_visible_in_tree() and torn.is_visible_in_tree(), "round five's tape should be torn")
+		_assert_true(not tape.is_visible_in_tree() and torn.is_visible_in_tree(), "round two's tape should be torn")
 		var left := torn.find_child("Remaining", true, false) as MeshInstance3D
 		_assert_true(left != null and _triangles(left) > 0 and _triangles(left) < intact_triangles, "some strips should be gone: %d of %d" % [_triangles(left) if left else 0, intact_triangles])
 		var peeled := torn.find_children("Peeled*", "MeshInstance3D", true, false)

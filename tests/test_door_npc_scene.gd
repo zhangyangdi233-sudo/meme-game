@@ -1,10 +1,9 @@
 extends SceneTree
-## The planner's 2026-11-16 decision (overriding #129): the demo has no NPC knocking behind the sealed door. In the main
-## scene with the authored rooms nobody knocks on their own, and before round four's bang F in front of the door starts
-## no conversation and the world prompt never offers "交谈". The door itself stays: taped shut, and in round four it is
-## banged once from inside after the player has come near it and walked away, once a run, also across a save.
-## The planner's 2026-11-20 request: once round four's door has been banged on, standing in front of it offers the talk
-## (F), which runs round four's conversation; it opens no exit, and no other round answers.
+## The planner's 2026-11-16 decision (overriding #129): the demo has no NPC behind the sealed door, nor the talk the last
+## round had for a while (2026-11-20 to 2026-12-17). In the main scene with the authored rooms nobody knocks on their own,
+## F in front of the door starts no conversation and the world prompt never offers "交谈". The door itself stays: taped
+## shut, and in the last round it is banged once from inside after the player has come near it and walked away, once a
+## run, also across a save; it does not answer after that either.
 
 const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
 const StateScript = preload("res://scripts/meme_game_state.gd")
@@ -44,7 +43,7 @@ func _run() -> void:
 	game_root.new_game()
 	await process_frame
 	await _test_no_round_stands_anybody_behind_the_door(game_root)
-	await _test_round_four_bangs_the_door_once_and_a_save_keeps_it_quiet(game_root)
+	await _test_the_last_round_bangs_the_door_once_and_a_save_keeps_it_quiet(game_root)
 	game_root.queue_free()
 	await process_frame
 
@@ -53,49 +52,43 @@ func _test_no_round_stands_anybody_behind_the_door(game_root) -> void:
 	for round_number in range(1, ProgressScript.BASEMENT_ROUND_COUNT + 1):
 		await _jump(game_root, round_number)
 		_assert_true(_find(game_root, "StairCloset_Door") != null, "the sealed door should stand under the landing in round %d" % round_number)
-		if round_number != 4:
-			_assert_true(_find(game_root, "BasementNPC") == null, "nobody should answer behind the door in round %d" % round_number)
+		_assert_true(_find(game_root, "BasementNPC") == null, "nobody should answer behind the door in round %d" % round_number)
 		_assert_true(_knock(game_root) == null or not _knock(game_root).playing, "nobody should knock on their own in round %d" % round_number)
-		await _stand_in_front_of_the_door(game_root)
-		_assert_true(str(game_root._reality_scene_adapter.nearby_outcome().get("kind")) != "actor", "the door should offer no conversation before any bang in round %d" % round_number)
-		_assert_true(not game_root._world_prompt.text.contains("交谈"), "the world prompt should offer no talk before any bang in round %d" % round_number)
-		_push_key(game_root, KEY_F)
-		await process_frame
-		_assert_true(not game_root._reality_interaction_is_active(), "F in front of the sealed door should start no conversation in round %d" % round_number)
-		_assert_true(not ProgressScript.talked_to_npc(game_root.game.chapter_one_progress), "no talk should be recorded in round %d" % round_number)
+		await _nobody_answers(game_root, "in round %d" % round_number)
 
 
-func _test_round_four_bangs_the_door_once_and_a_save_keeps_it_quiet(game_root) -> void:
-	await _jump(game_root, 4)
-	_assert_true("door_bang" not in ProgressScript.started_events(game_root.game.chapter_one_progress), "round four should start without the bang")
+## Nothing is offered in front of the sealed door, and F there starts nothing.
+func _nobody_answers(game_root, when: String) -> void:
+	await _stand_in_front_of_the_door(game_root)
+	var offered: Dictionary = game_root._reality_scene_adapter.nearby_outcome()
+	_assert_true(str(offered.get("kind")) != "actor" and str(offered.get("action")) != "converse", "the door should offer no conversation %s" % when)
+	_assert_true(not game_root._world_prompt.text.contains("交谈"), "the world prompt should offer no talk %s" % when)
+	_push_key(game_root, KEY_F)
+	await process_frame
+	_assert_true(not game_root._reality_interaction_is_active(), "F in front of the sealed door should start no conversation %s" % when)
+	_assert_true(not ProgressScript.talked_to_npc(game_root.game.chapter_one_progress), "no talk should be recorded %s" % when)
+
+
+func _test_the_last_round_bangs_the_door_once_and_a_save_keeps_it_quiet(game_root) -> void:
+	await _jump(game_root, ProgressScript.BASEMENT_ROUND_COUNT)
+	_assert_true("door_bang" not in ProgressScript.started_events(game_root.game.chapter_one_progress), "the last round should start without the bang")
 	await _come_near_and_walk_away(game_root)
 	_assert_true("door_bang" in ProgressScript.started_events(game_root.game.chapter_one_progress), "walking away from the door should record the bang")
 	_assert_true(_knock(game_root) != null and _knock(game_root).playing, "the door should be heard banging")
-	await _stand_in_front_of_the_door(game_root)
-	_assert_true(str(game_root._reality_scene_adapter.nearby_outcome().get("action")) != "converse", "the door should not answer while it is still being hit")
-	# The bang lasts as long as one piece of the knocking; the talk is offered once it is over.
+	# The bang lasts as long as one piece of the knocking.
 	await create_timer(ChapterOneStage.DOOR_KNOCK_SECONDS + 0.5).timeout
-	await _stand_in_front_of_the_door(game_root)
-	_assert_eq(str(game_root._reality_scene_adapter.nearby_outcome().get("action")), "converse", "after the bang the door should offer the talk")
-	_assert_true(game_root._world_prompt.text.contains("交谈"), "after the bang the world prompt should offer the talk")
+	await _nobody_answers(game_root, "after the bang")
 	_assert_true(game_root._save_progress(), "the run should save after the bang")
 	game_root.show_main_menu()
 	await process_frame
 	_assert_true(game_root.continue_game(), "the save should continue")
 	await process_frame
 	await process_frame
-	_assert_eq(ProgressScript.round_of(game_root.game.chapter_one_progress), 4, "the save should come back in round four")
+	_assert_eq(ProgressScript.round_of(game_root.game.chapter_one_progress), ProgressScript.BASEMENT_ROUND_COUNT, "the save should come back in the last round")
 	_assert_true("door_bang" in ProgressScript.started_events(game_root.game.chapter_one_progress), "the save should keep the bang")
 	await _come_near_and_walk_away(game_root)
 	_assert_true(_knock(game_root) == null or not _knock(game_root).playing, "a loaded round already banged should stay quiet: nobody knocks on their own")
-	await _stand_in_front_of_the_door(game_root)
-	_assert_eq(str(game_root._reality_scene_adapter.nearby_outcome().get("action")), "converse", "a loaded round already banged should still offer the talk")
-	_push_key(game_root, KEY_F)
-	await process_frame
-	_assert_true(game_root._reality_interaction_is_active(), "F in front of the banged door should start the conversation")
-	_assert_true(ProgressScript.talked_to_npc(game_root.game.chapter_one_progress), "the talk should be recorded")
-	_assert_eq(game_root.game.conversation_actor_type, ProgressScript.BASEMENT_NPC_ACTOR_TYPE, "the talk should be round four's conversation behind the door")
-	_assert_eq(game_root.game.basement_exits(), [], "talking should open no exit in round four")
+	await _nobody_answers(game_root, "in a loaded round already banged")
 
 
 func _jump(game_root, round_number: int) -> void:

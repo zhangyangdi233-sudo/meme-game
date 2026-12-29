@@ -1,12 +1,17 @@
 extends SceneTree
-## #114 in the main scene: a room event the stage starts is saved by the state at once; round three's switch answers F
-## in the dark ("F  灯开关") and brings the light back over the scattered chairs; holding X shows round five's missing
+## #114 in the main scene: a room event the stage starts is saved by the state at once; an outage's switch answers F
+## in the dark ("F  灯开关") and brings the light back over the scattered chairs; holding X shows round two's missing
 ## numbers; and a window out of focus holds the events' clock like open settings do.
 
 const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
+const RoomContentScript = preload("res://scripts/game/room_content.gd")
 const UiIntentsScript = preload("res://scripts/ui_intents.gd")
 const TEST_SAVE_PATH := "user://test_basement_anomalies_scene_save.dat"
 const TEST_PREFERENCES_PATH := "user://test_basement_anomalies_scene_preferences.cfg"
+## The demo has no room that whispers or goes dark any more (planner, 2026-12-16 and 2026-12-17); the fixture still does.
+const FULL_BOX_ROOMS := "res://tests/fixtures/rooms_full_box.json"
+const OUTAGE_ROUND := 2
+const WHISPER_ROUND := 3
 
 var _failures: Array[String] = []
 
@@ -42,14 +47,15 @@ func _run() -> void:
 	await process_frame
 	await _test_a_lost_focus_holds_the_whisper(game_root)
 	await _test_the_whisper_is_saved_when_it_starts(game_root)
-	await _test_the_switch_brings_round_threes_light_back(game_root)
-	await _test_x_shows_round_fives_missing_numbers(game_root)
+	await _test_the_switch_brings_an_outages_light_back(game_root)
+	await _test_x_shows_round_twos_missing_numbers(game_root)
 	game_root.queue_free()
 	await process_frame
 
 
 func _test_a_lost_focus_holds_the_whisper(game_root) -> void:
-	await _jump(game_root, 2)
+	game_root.game.room_data_path = FULL_BOX_ROOMS
+	await _jump(game_root, WHISPER_ROUND)
 	await _stand_at(game_root, Vector3(-1.0, 0.0, 1.5))
 	game_root.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	await _physics(200)
@@ -60,20 +66,23 @@ func _test_a_lost_focus_holds_the_whisper(game_root) -> void:
 
 
 func _test_the_whisper_is_saved_when_it_starts(game_root) -> void:
-	await _jump(game_root, 2)
+	await _jump(game_root, 1)
+	await _jump(game_root, WHISPER_ROUND)
 	await _stand_at(game_root, Vector3(-1.0, 0.0, 1.5))
 	await _physics(170)
 	_assert_eq(game_root.game.basement_started_events(), ["whisper"], "the state should save the whisper the moment it starts")
 	var restored := MemeGameState.new()
 	restored.load_save_data(game_root.game.to_save_data())
 	_assert_eq(restored.basement_started_events(), ["whisper"], "a save made during the whisper should not replay it")
+	game_root.game.room_data_path = RoomContentScript.ROOMS_PATH
 
 
-func _test_the_switch_brings_round_threes_light_back(game_root) -> void:
-	await _jump(game_root, 3)
+func _test_the_switch_brings_an_outages_light_back(game_root) -> void:
+	game_root.game.room_data_path = FULL_BOX_ROOMS
+	await _jump(game_root, OUTAGE_ROUND)
 	await _stand_at(game_root, Vector3(-1.0, 0.0, 1.5))
 	await _physics(90)
-	_assert_eq(game_root.game.room_world_state().get("lights"), false, "round three should go dark once the player is down")
+	_assert_eq(game_root.game.room_world_state().get("lights"), false, "the round should go dark once the player is down")
 	var stage: Node = game_root.find_child("ChapterOneStage", true, false)
 	await _stand_at(game_root, stage.switch_reach_position())
 	_assert_eq(str(game_root._world_prompt.text), "F  灯开关", "the switch should offer the light")
@@ -82,10 +91,11 @@ func _test_the_switch_brings_round_threes_light_back(game_root) -> void:
 	_assert_eq(game_root.game.basement_ended_events(), ["blackout"], "F at the switch should end the outage")
 	_assert_eq(game_root.game.room_world_state().get("lights", true), true, "the lights should come back")
 	_assert_true((stage.get_node("ScatteredChairs") as Node3D).visible, "the chairs should lie scattered once the light is back")
+	game_root.game.room_data_path = RoomContentScript.ROOMS_PATH
 
 
-func _test_x_shows_round_fives_missing_numbers(game_root) -> void:
-	await _jump(game_root, 5)
+func _test_x_shows_round_twos_missing_numbers(game_root) -> void:
+	await _jump(game_root, 2)
 	var stage: Node = game_root.find_child("ChapterOneStage", true, false)
 	var numeral := stage.find_child("XRayNumeral3", true, false) as Node3D
 	_assert_true(numeral != null and not numeral.visible, "the missing number should hide in the plain view")

@@ -42,7 +42,7 @@ const PROTECTED_PUNCTUATION := ["，", "。", "！", "？", "；", "：", "、",
 const BASEMENT_NO_POST_LINE := "去电脑上拾字并投稿一句话，再回来告诉我。"
 ## What the NPC behind the door says once its help opened the exit door (#129; an AI draft for the planner).
 const BASEMENT_HELPED_LINE := "我帮你离开这里。出口的门已经开了。"
-## What round four's NPC says handing over its hidden item once helped (#130): the item's name, then its line.
+## What a basement round's NPC says handing over its hidden item once helped (#130): the item's name, then its line.
 const HIDDEN_ITEM_GIVEN_LINE := "这个给你：「%s」。%s"
 const SAVE_DATA_VERSION := 6
 ## Run fields that still live on this object. Fields kept in models are saved from the PropertyKeys fact table instead.
@@ -184,6 +184,8 @@ var sentence_records: Array = []
 var room_data_path: String = RoomContentScript.ROOMS_PATH
 ## Read once per state; a test replaces it to change one setting.
 var pollution_policy: Dictionary = PollutionPolicyScript.settings()
+## The order this run's levels are played in: the demo's, unless the host plays another version (`play_levels`).
+var level_order: Array = ChapterOneProgressScript.LEVEL_ORDER
 var collected_char_units: Array:
 	get:
 		return _read_run_array(PropertyKeysScript.COLLECTED_CHAR_UNITS)
@@ -233,8 +235,8 @@ var phone_owned: bool:
 		return _read_run_bool(PropertyKeysScript.PHONE_OWNED)
 	set(value):
 		_write_run_field(PropertyKeysScript.PHONE_OWNED, value)
-## The run has walked through its portal (planner's design, 2026-10-31: once a run); a frame fixed after that is a
-## flat print of the white door.
+## The run is in, or on its way out of, a passage it entered by the portal. Every basement round gives the portal back
+## (planner, 2026-12-16); it was once a run before.
 var portal_used: bool:
 	get:
 		return _read_run_bool(PropertyKeysScript.PORTAL_USED)
@@ -244,6 +246,12 @@ var portal_used: bool:
 var hidden_items: Array:
 	get:
 		return _read_run_array(PropertyKeysScript.HIDDEN_ITEMS)
+## Emida's words and what they have made of the level (`WordPlay.to_save`); empty in the demo. A read is a copy.
+var words: Dictionary:
+	get:
+		return _read_run_map(PropertyKeysScript.WORDS)
+	set(value):
+		_write_run_map(PropertyKeysScript.WORDS, value)
 ## The phone apps this run can open: the ones that came with the phone. A read is a copy.
 var unlocked_apps: Array:
 	get:
@@ -541,6 +549,9 @@ func load_save_data(save_data: Dictionary) -> bool:
 	_normalize_notebook_tokens()
 	_drop_retired_apps()
 	_normalize_phone(state_data)
+	if ChapterOneProgressScript.round_of(chapter_one_progress) > 0:
+		# A save from when the portal was once a run.
+		portal_used = false
 	_normalize_hidden_items()
 	if view_state != "phone_down" and view_state != "npc_up":
 		view_state = "phone_down"
@@ -661,10 +672,17 @@ func open_opening_door() -> bool:
 	return _step_chapter_one(ChapterOneProgressScript.open_door(chapter_one_progress))
 
 
+## The run is played in the version of the game whose levels come in `order`; a save made in another one goes on where this
+## one does (`ChapterOneProgress.in_order`).
+func play_levels(order: Array) -> void:
+	level_order = order
+	_step_chapter_one(ChapterOneProgressScript.in_order(chapter_one_progress, order))
+
+
 ## The player left the basement round by `exit_object`, one of the objects its escapes made the exit: the next round, or
-## after the fifth the white door passage, which is walked with the phone and its apps. False for any other object.
+## after the last the passage into the dream, which is walked with the phone and its apps. False for any other object.
 func leave_basement_round(exit_object: String) -> bool:
-	if not _step_chapter_one(ChapterOneProgressScript.leave_round(chapter_one_progress, exit_object)):
+	if not _step_chapter_one(ChapterOneProgressScript.leave_round(chapter_one_progress, exit_object, level_order)):
 		return false
 	_forget_room_rules()
 	if ChapterOneProgressScript.past_basement(chapter_one_progress):
@@ -673,12 +691,12 @@ func leave_basement_round(exit_object: String) -> bool:
 
 
 ## The player walked into the portal they fixed in the basement round: the round is left for the white door's passage,
-## which leads to the next round (after the fifth, on as its own passage does). A run does it once: false after that and
-## outside the basement.
+## which leads to the next round (after the last, on as its own passage does) and gives the portal back there. False in a
+## passage already entered by it, outside the basement and in a round the X-ray does not work in.
 func leave_basement_round_by_portal() -> bool:
-	if portal_used:
+	if portal_used or not basement_xray_works():
 		return false
-	if not _step_chapter_one(ChapterOneProgressScript.leave_round_by_portal(chapter_one_progress)):
+	if not _step_chapter_one(ChapterOneProgressScript.leave_round_by_portal(chapter_one_progress, level_order)):
 		return false
 	portal_used = true
 	_forget_room_rules()
@@ -687,9 +705,14 @@ func leave_basement_round_by_portal() -> bool:
 	return true
 
 
-## The player walked into the white door's light: the next level begins. False outside the passage.
+## The player walked into the white door's light: the next level begins, or the basement round the portal's passage leads
+## back into, where the portal can be tried again. False outside the passage.
 func cross_passage() -> bool:
-	return _step_chapter_one(ChapterOneProgressScript.cross_passage(chapter_one_progress))
+	if not _step_chapter_one(ChapterOneProgressScript.cross_passage(chapter_one_progress)):
+		return false
+	if ChapterOneProgressScript.round_of(chapter_one_progress) > 0:
+		portal_used = false
+	return true
 
 
 ## Development seam: starts basement round `round_number` fresh, with the phone if an earlier round earned it.
@@ -703,6 +726,28 @@ func jump_to_basement_round(round_number: int) -> bool:
 	portal_used = false
 	_hand_over_earned_phone()
 	return true
+
+
+## The player has stepped out of the elevator on floor two.
+func arrive_on_floor_two() -> void:
+	if not ChapterOneProgressScript.has_arrived(chapter_one_progress):
+		_write_run_map(PropertyKeysScript.CHAPTER_ONE_PROGRESS, ChapterOneProgressScript.arrive(chapter_one_progress))
+
+
+## Development seam: goes to floor two as a run comes back to it, by its elevator, with the phone and its apps.
+func jump_to_floor_two() -> void:
+	_write_run_map(PropertyKeysScript.CHAPTER_ONE_PROGRESS, ChapterOneProgressScript.jump_to_floor_two())
+	_forget_room_rules()
+	polluted_words = {}
+	_hand_over_earned_phone()
+
+
+## Development seam: goes into the dream that leads to floor two, with the phone and its apps.
+func jump_to_dream() -> void:
+	_write_run_map(PropertyKeysScript.CHAPTER_ONE_PROGRESS, ChapterOneProgressScript.jump_to_dream())
+	_forget_room_rules()
+	polluted_words = {}
+	_hand_over_earned_phone()
 
 
 ## Development and test seam: leaves chapter one for the tower street, with the phone and its apps.
@@ -812,10 +857,6 @@ func close_app_window(app_id: String) -> void:
 				break
 
 
-func is_world_item_collected(item_id: String) -> bool:
-	return item_id in collected_world_item_ids
-
-
 func get_prerequisite_item_ids() -> Array[String]:
 	return NarrativeSessionCatalogScript.prerequisite_item_ids()
 
@@ -859,6 +900,11 @@ func is_hidden_layer_unlocked() -> bool:
 	return _contains_all_ids(collected_prerequisite_item_ids, get_prerequisite_item_ids())
 
 
+## The hidden floor may be travelled to: every prerequisite item found, and the pollution high enough.
+func hidden_floor_reachable() -> bool:
+	return pollution >= int(POLLUTION_FLOOR_THRESHOLDS[3]) and is_hidden_layer_unlocked()
+
+
 func record_history_line(line_data: Dictionary) -> bool:
 	var line_id := str(line_data.get("lineId", "")).strip_edges()
 	if line_id.is_empty():
@@ -898,7 +944,7 @@ func complete_floor_three() -> String:
 	if not floor3_task_complete:
 		return "floor-three-task-incomplete"
 	formal_floor_three_complete = true
-	if pollution >= int(POLLUTION_FLOOR_THRESHOLDS[3]) and is_hidden_layer_unlocked():
+	if hidden_floor_reachable():
 		tower_floor = 4
 		pending_floor_transition = 0
 		ending_route = "hidden"
@@ -1068,13 +1114,6 @@ func consume_pollution_flashback() -> bool:
 	return true
 
 
-func begin_reality_player_turn() -> bool:
-	if reality_phase == "reality_result":
-		return false
-	reality_phase = "player_composing"
-	return true
-
-
 func reset_reality_phase() -> void:
 	reality_phase = "npc_speaking"
 
@@ -1199,24 +1238,6 @@ func get_reality_conversation_snapshot() -> Dictionary:
 
 func get_typed_reality_choices() -> Array:
 	return conversation_choices.duplicate(true)
-
-
-func get_typed_reality_progress() -> Dictionary:
-	return {
-		"phase": conversation_phase,
-		"turn_index": conversation_turn_index,
-		"turn_number": conversation_turn_index + 1 if not conversation_turns.is_empty() else 0,
-		"total_turns": conversation_turns.size(),
-		"can_continue": conversation_can_continue,
-		"completed": conversation_completed,
-		"interrupted": conversation_interrupted,
-		"history_count": conversation_history.size(),
-		"reward": conversation_reward.duplicate(true),
-	}
-
-
-func get_typed_reality_history() -> Array:
-	return conversation_history.duplicate(true)
 
 
 func continue_typed_reality_conversation() -> bool:
@@ -1545,10 +1566,6 @@ func is_doll_claimed(doll_id: String) -> bool:
 	return doll_id in claimed_doll_ids
 
 
-func get_doll_choice_result(doll_id: String) -> Dictionary:
-	return (doll_choice_results.get(doll_id, {}) as Dictionary).duplicate(true)
-
-
 func _doll_choice_by_id(encounter: Dictionary, choice_id: String) -> Dictionary:
 	for turn: Dictionary in encounter.get("turns", []):
 		for choice: Dictionary in turn.get("choices", []):
@@ -1868,9 +1885,25 @@ func end_room_events(event_ids: Array) -> bool:
 	return _step_chapter_one(ChapterOneProgressScript.end_events(chapter_one_progress, endable))
 
 
+## Words made these objects of the round its ways out, and `before` is what they had made so until now: those close again
+## (the full version). What opened otherwise stays open.
+func set_word_exits(now: Array, before: Array) -> bool:
+	var open := basement_exits().filter(func(object_name: Variant) -> bool: return object_name not in before)
+	for object_name: Variant in now:
+		if object_name not in open:
+			open.append(object_name)
+	return _step_chapter_one(ChapterOneProgressScript.set_exits(chapter_one_progress, open))
+
+
 ## The objects this basement round has made its exits (#144), in the order they opened; empty outside the basement.
 func basement_exits() -> Array:
 	return ChapterOneProgressScript.exits(chapter_one_progress)
+
+
+## Whether the X-ray works where the player is: in a basement round only if its room says so (`RoomRules.xray_works`);
+## outside the basement it is the host that decides.
+func basement_xray_works() -> bool:
+	return ChapterOneProgressScript.round_of(chapter_one_progress) == 0 or RoomRulesScript.xray_works(_current_room())
 
 
 ## The objects the basement round being played hides a way out at, shown only through the X-ray (#127); empty outside
@@ -2281,23 +2314,11 @@ func get_relationship_state_label() -> String:
 	return "彼此已无法确认"
 
 
-func _find_token_text(token_id: String) -> String:
-	return str(_find_token(token_id).get("text", ""))
-
-
 func _find_token(token_id: String) -> Dictionary:
 	for token_value in notebook_tokens:
 		if token_value is Dictionary and str((token_value as Dictionary).get("id", "")) == token_id:
 			return (token_value as Dictionary).duplicate(true)
 	return {}
-
-
-func _find_token_tags(token_id: String) -> Array:
-	return (_find_token(token_id).get("tags", []) as Array).duplicate()
-
-
-func _find_token_rarity(token_id: String) -> int:
-	return int(_find_token(token_id).get("rarity", 1))
 
 
 ## The progress check after a valid interaction: the pollution floor step, the floor-three finish and the hidden ending.
@@ -2314,24 +2335,8 @@ func _resolve_tower_step(may_unlock_hidden_ending: bool = true) -> void:
 		record_event("出口承认了你。")
 
 
-func _find_completed_meme_index(meme_id: String) -> int:
-	var memes := completed_memes
-	for index in memes.size():
-		if str(memes[index].get("id", "")) == meme_id:
-			return index
-	return -1
-
-
 func _meme_rarity_from_tags(tags: Array) -> int:
 	return clampi(1 + int(floor(float(tags.size()) / 2.0)), 1, 5)
-
-
-func _intersect(left: Array, right: Array) -> Array:
-	var result: Array = []
-	for value in left:
-		if value in right and value not in result:
-			result.append(value)
-	return result
 
 
 func _contains_all_ids(values: Array, required_ids: Array) -> bool:
@@ -2348,24 +2353,3 @@ func _unique(values: Array) -> Array:
 			result.append(value)
 	return result
 
-
-func _first_pickable_character(value: String, locale_code: String = "zh") -> String:
-	if locale_code == "en":
-		var word_regex := RegEx.new()
-		word_regex.compile("[A-Za-z0-9']+")
-		var match_result := word_regex.search(value)
-		return match_result.get_string() if match_result != null else ""
-	var ignored := " \t\r\n　，。！？；：、,.!?;:（）()【】[]《》<>〈〉「」『』〔〕“”\"'—-…・"
-	if locale_code == "ja":
-		var start := 0
-		var end := value.length()
-		while start < end and ignored.contains(value.substr(start, 1)):
-			start += 1
-		while end > start and ignored.contains(value.substr(end - 1, 1)):
-			end -= 1
-		return value.substr(start, end - start)
-	for index in value.length():
-		var character := value.substr(index, 1)
-		if not ignored.contains(character):
-			return character
-	return ""

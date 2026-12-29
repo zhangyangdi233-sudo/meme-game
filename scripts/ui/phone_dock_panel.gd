@@ -262,10 +262,6 @@ func set_shown(shown: bool) -> void:
 		_watch.stop()
 
 
-func is_shown() -> bool:
-	return _shown
-
-
 ## Whether the phone is up (or on its way up).
 func is_open() -> bool:
 	return _open
@@ -274,11 +270,6 @@ func is_open() -> bool:
 ## How far the phone has slid in: 0 away past the right edge, 1 up.
 func slide_fraction() -> float:
 	return _slide_fraction
-
-
-## The app in front inside the screen, empty on the home.
-func current_page() -> String:
-	return "" if _page == NO_PAGE else _page
 
 
 func get_body() -> Control:

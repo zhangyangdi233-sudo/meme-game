@@ -11,6 +11,12 @@ const PolicyScript = preload("res://scripts/game/pollution_policy.gd")
 const HiddenItemsScript = preload("res://scripts/game/hidden_items.gd")
 const WordDropScript = preload("res://scripts/game/word_drop.gd")
 
+## The rooms as they stood before the demo was cut to its exit rules (2026-12-16): each offers the seven exit rules and
+## rules of its own, and its round three whispers. What such rooms ask of the code is checked on them.
+const FULL_BOX_ROOMS := "res://tests/fixtures/rooms_full_box.json"
+## What each round of the demo can be left by naming (planner, 2026-12-17: three rounds, the second with all the rest).
+const DEMO_EXITS := {1: ["clock_exit"], 2: ["chair_exit", "table_exit", "light_exit", "stairs_exit"], 3: ["door_exit"]}
+
 const ROOM := {
 	"vocabulary": {"subjects": {"zh": {"电灯": "light"}}, "predicates": {"zh": {"点亮": "lit"}}},
 	"rules": [
@@ -37,14 +43,14 @@ func _init() -> void:
 	test_only_this_rounds_rules_count()
 	test_any_of_a_rooms_escapes_opens_the_exit()
 	test_a_rule_escape_asks_for_its_rule_in_force()
-	test_round_one_opens_only_by_its_exit_rules()
+	test_each_round_opens_only_by_the_exit_rules_the_demo_keeps()
 	test_an_escape_makes_its_object_the_exit()
 	test_each_exit_subject_names_its_own_object()
 	test_no_round_stands_an_npc_behind_the_door()
-	test_round_four_talk_leaves_its_exits_as_they_were()
+	test_a_talk_behind_the_door_leaves_the_exits_as_they_were()
 	test_every_round_has_its_own_rules_and_more_than_one_way_out()
 	test_an_xray_escape_opens_its_object_once_seen()
-	test_round_five_hides_an_xray_way_out_at_the_clock()
+	test_round_two_hides_an_xray_way_out_at_the_clock()
 	test_the_authored_rooms_are_valid()
 	test_round_one_comes_from_its_data()
 	test_every_round_one_word_can_be_picked_up()
@@ -181,13 +187,20 @@ func test_each_exit_subject_names_its_own_object() -> void:
 	_assert_eq(objects, ["chair", "clock", "door", "light", "stairs", "table", "tv"], "the stage should know the seven exit objects")
 
 
-func test_round_one_opens_only_by_its_exit_rules() -> void:
-	var room: Dictionary = RoomContentScript.room(1)
-	_assert_true({"kind": "delivery"} not in room.get("escapes"), "round one should not open by the post and the NPC (#120)")
-	_assert_eq(RoomRulesScript.exit_rules(room).size(), 7, "round one should offer the seven exit rules")
-	_assert_true(not _escaped(room, {}, 1, true), "a finished conversation should not open round one")
-	_assert_true(_escaped(room, {"door|exit": {"negated": false, "round": 1}}, 1, false), "门是出口 should open round one")
-	_assert_true(not _escaped(room, {"room|lit": {"negated": false, "round": 1}}, 1, false), "a rule that is no exit should leave round one shut")
+## The demo (planner, 2026-12-16): the tutorial's clock first, two things to choose from in rounds two and
+## three, and the door at the end.
+func test_each_round_opens_only_by_the_exit_rules_the_demo_keeps() -> void:
+	_assert_eq(ChapterOneProgressScript.BASEMENT_ROUND_COUNT, DEMO_EXITS.size(), "the basement should turn four times")
+	for round_number: int in DEMO_EXITS:
+		var room: Dictionary = RoomContentScript.room(round_number)
+		_assert_eq((room.get("rules") as Array).map(func(rule: Dictionary) -> String: return rule["id"]), DEMO_EXITS[round_number], "round %d's rules" % round_number)
+		_assert_eq(RoomRulesScript.exit_rules(room).size(), DEMO_EXITS[round_number].size(), "each of round %d's rules should be a way out" % round_number)
+		_assert_true(not _escaped(room, {}, round_number, true), "a finished conversation should not open round %d" % round_number)
+		for rule: Dictionary in room.get("rules"):
+			_assert_true(_escaped(room, {"%s|exit" % rule["subject"]: {"negated": false, "round": round_number}}, round_number, false), "%s should open round %d" % [rule["id"], round_number])
+			for locale_code: String in RoomContentScript.SUPPORTED_LOCALES:
+				_assert_true(RoomRulesScript.can_be_written(rule, RoomContentScript.words(round_number, locale_code), locale_code, room), "round %d should drop the %s words of %s" % [round_number, locale_code, rule["id"]])
+		_assert_true(not _escaped(room, {"tv|exit": {"negated": false, "round": round_number}}, round_number, false), "a way out round %d does not offer should leave it shut" % round_number)
 
 
 ## The planner's 2026-11-16 decision: the demo has no NPC at all (it overrides #119 Q2-2 / #129 / #130, which put one
@@ -198,31 +211,33 @@ func test_no_round_stands_an_npc_behind_the_door() -> void:
 		var room: Dictionary = RoomContentScript.room(round_number)
 		_assert_true({"kind": "delivery"} not in room.get("escapes"), "round %d should not open by an NPC's help" % round_number)
 		_assert_true(not RoomRulesScript.stands_npc(room), "round %d should stand no NPC behind the door" % round_number)
-		# The planner's 2026-11-20 request: round four's door answers after its bang, a talk that is no way out.
-		_assert_eq(RoomRulesScript.door_npc(room), round_number == 4, "only round four should put someone to talk to behind the door (round %d)" % round_number)
-		_assert_eq(RoomRulesScript.exit_rules(room).size(), 7, "round %d should offer the seven exit rules" % round_number)
+		# The planner took the last round's talk out of the demo again on 2026-12-17.
+		_assert_true(not RoomRulesScript.door_npc(room), "round %d should put nobody to talk to behind the door" % round_number)
 		_assert_eq(RoomRulesScript.open_exits(room, {}, round_number, true), [], "a finished conversation should open nothing in round %d" % round_number)
 
 
-## The planner's 2026-11-20 request gave round four someone to talk to behind the door; its ways out stay its seven exit
-## rules, and a finished conversation still opens nothing.
-func test_round_four_talk_leaves_its_exits_as_they_were() -> void:
-	var room: Dictionary = RoomContentScript.room(4)
+## A room may put someone behind the door to talk to (`door_npc`, planner 2026-11-20; no round of the demo does since
+## 2026-12-17): its way out stays its exit rule, and a finished conversation opens nothing.
+func test_a_talk_behind_the_door_leaves_the_exits_as_they_were() -> void:
+	var room: Dictionary = RoomContentScript.room(3).duplicate(true)
+	room["door_npc"] = true
+	_assert_true(RoomRulesScript.door_npc(room) and not RoomRulesScript.stands_npc(room), "the room should put someone to talk to behind the door, no help")
 	var rule_escapes: Array = []
 	for escape: Dictionary in room.get("escapes"):
-		_assert_eq(escape.get("kind"), RoomRulesScript.ESCAPE_RULE, "round four should open only by its rules")
+		_assert_eq(escape.get("kind"), RoomRulesScript.ESCAPE_RULE, "the last round should open only by its rules")
 		rule_escapes.append(escape.get("rule"))
-	_assert_eq(rule_escapes, ["tv_exit", "table_exit", "chair_exit", "clock_exit", "light_exit", "door_exit", "stairs_exit"], "round four's exit rules should be unchanged")
-	_assert_eq(RoomRulesScript.open_exits(room, {}, 4, true), [], "talking should open nothing in round four")
-	_assert_eq(RoomRulesScript.open_exits(room, {"tv|exit": {"negated": false, "round": 4}}, 4, false), ["tv"], "电视是出口 should still open round four")
-	_assert_eq(RoomRulesScript.gift(room), "", "round four's talk should give no item")
+	_assert_eq(rule_escapes, ["door_exit"], "the last round should open by its door alone")
+	_assert_eq(RoomRulesScript.open_exits(room, {}, 3, true), [], "talking should open nothing in the last round")
+	_assert_eq(RoomRulesScript.open_exits(room, {"door|exit": {"negated": false, "round": 3}}, 3, false), ["door"], "门是出口 should still open the last round")
+	_assert_eq(RoomRulesScript.gift(room), "", "the last round's talk should give no item")
 
 
-## Each round says something of its own besides the ways out, with words it drops itself, and offers at least two ways out.
+## Rooms that say something of their own besides the ways out do so with words they drop themselves, and offer at least
+## two ways out.
 func test_every_round_has_its_own_rules_and_more_than_one_way_out() -> void:
 	var others_seen: Array = []
 	for round_number in range(1, ChapterOneProgressScript.BASEMENT_ROUND_COUNT + 1):
-		var room: Dictionary = RoomContentScript.room(round_number)
+		var room: Dictionary = RoomContentScript.room(round_number, FULL_BOX_ROOMS)
 		_assert_true((room.get("escapes") as Array).size() >= 2, "round %d should offer at least two ways out" % round_number)
 		var exits := RoomRulesScript.exit_rules(room)
 		var others: Array = (room.get("rules") as Array).filter(func(rule: Dictionary) -> bool: return rule not in exits)
@@ -254,35 +269,42 @@ func test_an_xray_escape_opens_its_object_once_seen() -> void:
 	_assert_eq(RoomRulesScript.open_exits(plain, {}, 1, false, ["clock"]), [], "the X-ray should open only a room that declares it")
 
 
-## #142 Q1: the X-ray works from the start, unannounced; only round five hides a way out in it, at the clock its clue
-## points to (#114).
-func test_round_five_hides_an_xray_way_out_at_the_clock() -> void:
-	for round_number in range(1, ChapterOneProgressScript.BASEMENT_ROUND_COUNT):
-		_assert_eq(RoomRulesScript.xray_objects(RoomContentScript.room(round_number)), [], "round %d should hide nothing in the X-ray" % round_number)
-	var round_five: Dictionary = RoomContentScript.room(5)
-	_assert_eq(RoomRulesScript.xray_objects(round_five), ["clock"], "round five should hide its X-ray way out at the clock")
-	_assert_eq(RoomRulesScript.open_exits(round_five, {}, 5, false, ["clock"]), ["clock"], "the clock seen through the X-ray should open round five")
+## #142 Q1: the X-ray works from the start, unannounced; only round two hides a way out in it, at the clock its clue
+## points to (#114; the half clock's round, which the demo plays second since 2026-11-25).
+func test_round_two_hides_an_xray_way_out_at_the_clock() -> void:
+	for round_number in range(1, ChapterOneProgressScript.BASEMENT_ROUND_COUNT + 1):
+		if round_number != 2:
+			_assert_eq(RoomRulesScript.xray_objects(RoomContentScript.room(round_number)), [], "round %d should hide nothing in the X-ray" % round_number)
+	var round_two: Dictionary = RoomContentScript.room(2)
+	_assert_eq(RoomRulesScript.xray_objects(round_two), ["clock"], "round two should hide its X-ray way out at the clock")
+	_assert_eq(RoomRulesScript.open_exits(round_two, {}, 2, false, ["clock"]), ["clock"], "the clock seen through the X-ray should open round two")
+	for round_number in range(1, ChapterOneProgressScript.BASEMENT_ROUND_COUNT + 1):
+		_assert_eq(RoomRulesScript.xray_works(RoomContentScript.room(round_number)), round_number == 2, "whether the X-ray works in round %d (planner, 2026-12-17)" % round_number)
 
 
 func test_the_authored_rooms_are_valid() -> void:
 	var report: Dictionary = RoomContentScript.validate()
 	_assert_true(bool(report.get("ok", false)), "the authored rooms should be valid: %s" % [report.get("problems")])
-	for round_number in range(1, 6):
+	_assert_true(RoomContentScript.validate(FULL_BOX_ROOMS).get("ok", false), "the rooms with the whole rule box should be valid: %s" % [RoomContentScript.validate(FULL_BOX_ROOMS).get("problems")])
+	for round_number in range(1, 4):
 		_assert_true(not RoomContentScript.room(round_number).is_empty(), "round %d should have a room" % round_number)
 	_assert_true(RoomContentScript.room(0).is_empty(), "there should be no room outside the rounds")
-	_assert_true(RoomContentScript.room(6).is_empty(), "there should be no sixth room")
+	_assert_true(RoomContentScript.room(4).is_empty(), "there should be no fourth room")
 
 
 func test_round_one_comes_from_its_data() -> void:
-	var room: Dictionary = RoomContentScript.room(1)
+	_assert_eq(RoomRulesScript.judge(["钟", "是", "出", "口"], "zh", RoomContentScript.room(1)).get("rule_id"), "clock_exit", "钟是出口 should be round one's exit rule")
+	_assert_eq(RoomRulesScript.judge(["门", "是", "出", "口"], "zh", RoomContentScript.room(1)).get("tier"), "misread", "门是出口 should wait for the last round")
+	_assert_eq(RoomContentScript.rule_text(2, "chair|exit", false, "ja"), "いすは でぐち", "a rule should have its authored wording")
+	var room: Dictionary = RoomContentScript.room(1, FULL_BOX_ROOMS)
 	_assert_true(not (room.get("rules", []) as Array).is_empty(), "round one should have rules")
-	_assert_eq(RoomRulesScript.judge(["房", "间", "亮"], "zh", room).get("tier"), "rule", "房间亮 should be round one's rule")
-	_assert_eq(RoomRulesScript.judge(["门", "是", "出", "口"], "zh", room).get("rule_id"), "door_exit", "门是出口 should be round one's exit rule")
+	_assert_eq(RoomRulesScript.judge(["房", "间", "亮"], "zh", room).get("tier"), "rule", "房间亮 should be a rule of a room that offers it")
+	_assert_eq(RoomRulesScript.judge(["门", "是", "出", "口"], "zh", room).get("rule_id"), "door_exit", "门是出口 should be an exit rule of a room that offers it")
 	_assert_eq(RoomRulesScript.judge(["楼", "梯", "是", "出", "口"], "zh", room).get("rule_id"), "stairs_exit", "the floor's vocabulary should reach every room")
 	_assert_eq(RoomRulesScript.judge(["ドア", "でぐち"], "ja", room).get("rule_id"), "door_exit", "an exit rule should already read in Japanese through the engine's words")
 	_assert_eq(RoomRulesScript.judge(["door", "is", "exit"], "en", room).get("rule_id"), "door_exit", "an exit rule should already read in English through the engine's words")
-	_assert_eq(RoomContentScript.rule_text(1, "room|lit", false, "zh"), "房间亮", "a rule should have its authored wording")
-	_assert_eq(RoomContentScript.rule_text(1, "room|lit", false, "en"), "the room is lit", "a rule should have its English wording")
+	_assert_eq(RoomContentScript.rule_text(1, "room|lit", false, "zh", FULL_BOX_ROOMS), "房间亮", "a rule should have its authored wording")
+	_assert_eq(RoomContentScript.rule_text(1, "room|lit", false, "en", FULL_BOX_ROOMS), "the room is lit", "a rule should have its English wording")
 	_assert_eq(RoomContentScript.rule_text(1, "door|lit", false, "zh"), "", "an unknown rule should have no wording")
 
 
@@ -333,22 +355,28 @@ func test_every_round_reads_its_rules_in_every_language() -> void:
 			for rule: Dictionary in room.get("rules", []):
 				var units := WordDropScript.sentence_units(rule, locale_code, room)
 				_assert_eq(RoomRulesScript.judge(units, locale_code, room).get("rule_id"), rule["id"], "round %d should hear %s in %s from %s" % [round_number, rule["id"], locale_code, units])
-	_assert_eq(RoomRulesScript.judge(["へや", "あかるい"], "ja", RoomContentScript.room(1)).get("rule_id"), "light_on", "へやが あかるい should light round one")
-	_assert_eq(RoomRulesScript.judge(["こえ", "ない"], "ja", RoomContentScript.room(2)).get("rule_id"), "voice_gone", "こえが ない should silence round two")
-	_assert_eq(RoomRulesScript.judge(["いえ", "ない"], "ja", RoomContentScript.room(5)).get("rule_id"), "home_gone", "いえが ない should be round five's rule")
-	_assert_eq(RoomRulesScript.judge(["こえ", "でぐち", "ない"], "ja", RoomContentScript.room(2)).get("tier"), "misread", "the voice is not the exit should not silence round two")
-	_assert_eq(RoomRulesScript.judge(["いえ", "かえる", "ない"], "ja", RoomContentScript.room(5)).get("tier"), "misread", "not returning home should not be round five's rule")
-	_assert_eq(RoomRulesScript.judge(["テレビ", "ない", "でぐち"], "ja", RoomContentScript.room(2)).get("predicate"), "exit", "a negation before the exit should not take the predicate")
-	_assert_eq(RoomRulesScript.judge(["the", "voice", "is", "not", "here"], "en", RoomContentScript.room(2)).get("rule_id"), "voice_gone", "the voice is not here should be round two's rule")
-	_assert_eq(RoomRulesScript.judge(["the", "name", "stays"], "en", RoomContentScript.room(4)).get("rule_id"), "name_stays", "the name stays should be round four's rule")
-	_assert_eq(RoomRulesScript.judge(["the", "TV", "is", "the", "exit"], "en", RoomContentScript.room(1)).get("rule_id"), "tv_exit", "the TV is the exit should open the TV")
-	_assert_eq(RoomRulesScript.judge(["いす", "でぐち"], "ja", RoomContentScript.room(1)).get("rule_id"), "chair_exit", "いすは でぐち should open the chair")
+	var box: Dictionary = ContentJsonScript.load_dictionary_cached(RoomContentScript.ROOMS_PATH, "test_room_rules")
+	var whole := {"rules": box["rule_box"], "vocabulary": box["vocabulary"]}
+	for heard: Array in [
+		["ja", ["へや", "あかるい"], "light_on"],
+		["ja", ["こえ", "ない"], "voice_gone"],
+		["ja", ["いえ", "ない"], "home_gone"],
+		["ja", ["いす", "でぐち"], "chair_exit"],
+		["ja", ["でんき", "でぐち"], "light_exit"],
+		["en", ["the", "voice", "is", "not", "here"], "voice_gone"],
+		["en", ["the", "name", "stays"], "name_stays"],
+		["en", ["the", "TV", "is", "the", "exit"], "tv_exit"],
+	]:
+		_assert_eq(RoomRulesScript.judge(heard[1], heard[0], whole).get("rule_id"), heard[2], "%s should be heard as %s" % [str(heard[1]), heard[2]])
+	_assert_eq(RoomRulesScript.judge(["こえ", "でぐち", "ない"], "ja", whole).get("tier"), "misread", "the voice is not the exit should not silence the voice")
+	_assert_eq(RoomRulesScript.judge(["いえ", "かえる", "ない"], "ja", whole).get("tier"), "misread", "not returning home should not be the home's rule")
+	_assert_eq(RoomRulesScript.judge(["テレビ", "ない", "でぐち"], "ja", whole).get("predicate"), "exit", "a negation before the exit should not take the predicate")
 
 
 ## A subject a red post used up is polluted in every language: its words garble and its rule is void, whichever
 ## language the player switches to. The skeleton words stay clean.
 func test_pollution_follows_a_subject_across_languages() -> void:
-	var room: Dictionary = RoomContentScript.room(1)
+	var room: Dictionary = RoomContentScript.room(1, FULL_BOX_ROOMS)
 	var policy := PolicyScript.settings()
 	var polluted := PolicyScript.pollute({}, ["テレビ", "でぐち"], "tv", "ja", room, policy)
 	_assert_eq(PolicyScript.polluted_units(polluted, "ja", room, policy), ["テレビ"], "the Japanese post should pollute テレビ, not でぐち")
@@ -381,9 +409,9 @@ func test_a_room_can_carry_state_and_one_shot_events() -> void:
 	var again := {"rule_box": [], "rooms": {"1": rooms["rooms"]["1"].duplicate(true)}}
 	(again["rooms"]["1"]["events"] as Array).append(event.duplicate())
 	_assert_true(not RoomContentScript.problems_in(again, 1).is_empty(), "a one-shot event's id should be unique in its room")
-	var round_two: Array = RoomContentScript.events(2)
-	_assert_eq(round_two.size(), 1, "the authored rounds should be able to hold an event")
-	_assert_eq((round_two[0] as Dictionary).get("trigger"), "entry_sealed", "an event should say what starts it")
+	var authored: Array = RoomContentScript.events(3)
+	_assert_eq(authored.size(), 1, "the authored rounds should be able to hold an event")
+	_assert_eq((authored[0] as Dictionary).get("trigger"), "left_sealed_door", "an event should say what starts it")
 
 
 func test_validation_names_broken_rooms() -> void:
@@ -392,6 +420,8 @@ func test_validation_names_broken_rooms() -> void:
 	_assert_eq(RoomContentScript.problems_in(good, 1), [] as Array[String], "a plain room should be valid")
 	var seen := good.duplicate(true)
 	seen["rooms"]["1"]["escapes"] = [{"kind": "xray", "object": "clock"}]
+	_assert_true(_names(RoomContentScript.problems_in(seen, 1), "X-ray"), "an X-ray way out in a room where the X-ray does not work should be reported")
+	seen["rooms"]["1"]["xray"] = true
 	_assert_eq(RoomContentScript.problems_in(seen, 1), [] as Array[String], "a room with an X-ray way out should be valid")
 	for breakage in [
 		func(catalog: Dictionary) -> void: catalog["rooms"]["1"].erase("state"),
@@ -407,6 +437,7 @@ func test_validation_names_broken_rooms() -> void:
 		func(catalog: Dictionary) -> void: catalog["rooms"]["1"]["escapes"] = [{"kind": "wish"}],
 		func(catalog: Dictionary) -> void: catalog["rooms"]["1"]["escapes"] = [{"kind": "rule"}],
 		func(catalog: Dictionary) -> void: catalog["rooms"]["1"]["escapes"] = [{"kind": "rule", "rule": "no_such_rule"}],
+		func(catalog: Dictionary) -> void: catalog["rooms"]["1"]["xray"] = "yes",
 		func(catalog: Dictionary) -> void: catalog["rooms"]["1"]["escapes"] = [{"kind": "xray"}],
 		func(catalog: Dictionary) -> void: catalog["rooms"]["1"]["escapes"] = [{"kind": "xray", "object": "piano"}],
 		func(catalog: Dictionary) -> void:
@@ -450,8 +481,7 @@ func test_every_authored_round_draws_from_the_rule_box() -> void:
 	for round_number in range(1, ChapterOneProgressScript.BASEMENT_ROUND_COUNT + 1):
 		for listed: Variant in catalog["rooms"][str(round_number)]["rules"]:
 			_assert_true(listed is String and listed in ids, "round %d should name a rule of the box, not %s" % [round_number, listed])
-	_assert_eq((RoomContentScript.room(1)["rules"] as Array).slice(0, 2).map(func(rule: Dictionary) -> String: return rule["id"]), ["light_on", "light_off"], "round one should offer the light rules")
-	var subjects: Array = RoomRulesScript.exit_rules(RoomContentScript.room(1)).map(func(rule: Dictionary) -> String: return rule["subject"])
+	var subjects: Array = (catalog["rule_box"] as Array).filter(func(rule: Dictionary) -> bool: return rule["predicate"] == "exit").map(func(rule: Dictionary) -> String: return rule["subject"])
 	subjects.sort()
 	_assert_eq(subjects, ["chair", "clock", "door", "light", "stairs", "table", "tv"], "the box should hold the seven exit subjects")
 
@@ -478,14 +508,18 @@ func test_validation_names_broken_rule_boxes() -> void:
 
 ## The content check plays the worst case: each earlier round used one exit up and every other rule was posted.
 func test_validation_holds_the_drop_guarantee() -> void:
-	var authored: Dictionary = ContentJsonScript.load_dictionary_cached(RoomContentScript.ROOMS_PATH, "test_room_rules")
-	_assert_eq(RoomContentScript.problems_in(authored), [] as Array[String], "the authored floor should keep the guarantee")
+	_assert_eq(RoomContentScript.problems_in(ContentJsonScript.load_dictionary_cached(RoomContentScript.ROOMS_PATH, "test_room_rules")), [] as Array[String], "the demo's floor should keep its rounds' guarantees")
+	var authored: Dictionary = ContentJsonScript.load_dictionary_cached(FULL_BOX_ROOMS, "test_room_rules")
+	_assert_eq(RoomContentScript.problems_in(authored), [] as Array[String], "the floor of the whole rule box should keep the guarantee")
 	var policy: Dictionary = PolicyScript.settings()
 	var few_exits := authored.duplicate(true)
-	var round_five: Dictionary = few_exits["rooms"]["5"]
-	round_five["rules"] = (round_five["rules"] as Array).slice(0, 3)
-	round_five["escapes"] = (round_five["escapes"] as Array).filter(func(escape: Dictionary) -> bool: return escape["kind"] != "rule" or escape["rule"] in round_five["rules"])
-	_assert_true(_names(RoomContentScript.problems_in(few_exits), "round 5 can drop only"), "a last round with three exit rules cannot keep three after four rounds")
+	var last: Dictionary = few_exits["rooms"]["3"]
+	last["rules"] = (last["rules"] as Array).slice(0, 6)
+	last["escapes"] = (last["escapes"] as Array).filter(func(escape: Dictionary) -> bool: return escape["kind"] != "rule" or escape["rule"] in last["rules"])
+	_assert_true(_names(RoomContentScript.problems_in(few_exits), "round 3 can drop only"), "a last round with four exit rules cannot keep three after two rounds")
+	last["guaranteed_exit_rules"] = 1
+	_assert_true(not _names(RoomContentScript.problems_in(few_exits), "round 3 can drop only"), "a room that asks for fewer should be held to its own number: %s" % [RoomContentScript.problems_in(few_exits)])
+	last.erase("guaranteed_exit_rules")
 	var shared := authored.duplicate(true)
 	(shared["rule_box"] as Array).append({"id": "lamp_lit", "subject": "light", "predicate": "lit", "text": {"zh": "灯亮"}, "state": {}})
 	(shared["rooms"]["1"]["rules"] as Array).append("lamp_lit")
@@ -497,7 +531,10 @@ func test_validation_holds_the_drop_guarantee() -> void:
 	_assert_true(_names(RoomContentScript.problems_in(authored, ChapterOneProgressScript.BASEMENT_ROUND_COUNT, lasting), "can drop only"), "pollution after the exit opens should break the guarantee")
 	var bare_skeleton := policy.duplicate(true)
 	bare_skeleton["skeleton_words"]["zh"] = ["出口", "是", "不", "可以"]
-	_assert_true(_names(RoomContentScript.problems_in(authored, ChapterOneProgressScript.BASEMENT_ROUND_COUNT, bare_skeleton), "can drop only"), "桌子 and 椅子 sharing a polluted 子 should break the guarantee")
+	var five_each := authored.duplicate(true)
+	five_each["guaranteed_exit_rules"] = 5
+	_assert_eq(RoomContentScript.problems_in(five_each), [] as Array[String], "seven exit rules should leave five clean after two rounds")
+	_assert_true(_names(RoomContentScript.problems_in(five_each, ChapterOneProgressScript.BASEMENT_ROUND_COUNT, bare_skeleton), "can drop only"), "桌子 and 椅子 sharing a polluted 子 should break the guarantee")
 	var unasked := few_exits.duplicate(true)
 	unasked.erase("guaranteed_exit_rules")
 	for listed: Dictionary in (unasked["rooms"] as Dictionary).values():
@@ -572,33 +609,35 @@ func test_validation_names_broken_events() -> void:
 		_assert_true(not RoomContentScript.problems_in(broken, 1).is_empty(), "a broken event should be reported: %s" % [broken["rooms"]["1"]])
 
 
-## #114's table, read from the authored rooms: a clock in round one, the whisper in round two, the outage that the
-## switch ends and the scattered chairs after it in round three only, the wall of clocks in round four, and the half
-## clock with the red screens in round five.
+## #114's table, read from the authored rooms: a clock in round one, the half clock with the red screens in round two,
+## and the wall of clocks in the last round. The whisper and the outage went with the rounds the planner cut (2026-12-16,
+## 2026-12-17); rooms that have them keep them.
 func test_each_round_plays_its_anomaly_from_its_data() -> void:
 	var objects := func(round_number: int, started: Array = [], ended: Array = []) -> Dictionary:
 		return RoomRulesScript.world_state(RoomContentScript.room(round_number), {}, round_number, started, ended).get("objects", {})
 	_assert_eq(objects.call(1).get("wall_clock"), true, "round one should have one wall clock")
 	# The planner restored the old tutorial on 2026-11-16: round one's only event is the CRT focus cinematic.
 	_assert_eq(RoomContentScript.events(1).map(func(event: Dictionary) -> String: return str(event["cue"])), ["crt_focus"], "round one should play only the CRT focus cinematic")
-	var whisper: Dictionary = _event(2, "whisper")
-	_assert_eq([whisper.get("trigger"), whisper.get("delay"), whisper.get("duration"), whisper.get("switch_ends")], ["entry_sealed", 2.5, 8.0, true], "round two should whisper 2.5 s after the entry shuts, for 8 s, until the switch")
-	var blackout: Dictionary = _event(3, "blackout")
-	_assert_true(not blackout.has("duration") and bool(blackout.get("switch_ends")), "round three's outage should last until the switch")
-	var dark: Dictionary = RoomRulesScript.world_state(RoomContentScript.room(3), {}, 3, ["blackout"])
-	_assert_eq(dark.get("lights"), false, "round three should go dark once the outage starts")
-	_assert_eq(objects.call(3, ["blackout"]).get("scattered_chairs", false), false, "the chairs should stand normally in the dark")
-	_assert_eq(objects.call(3, ["blackout"], ["blackout"]).get("scattered_chairs"), true, "the chairs should scatter once the switch brings the light back")
-	_assert_eq(objects.call(4).get("scattered_chairs", false), false, "round four's chairs should stand normally again")
-	_assert_eq(objects.call(4).get("clock_wall"), true, "round four should have the wall of clocks")
-	_assert_eq(objects.call(4).get("wall_clock", false), false, "round four's clocks should replace the single clock")
-	var bang: Dictionary = _event(4, "door_bang")
-	_assert_eq([bang.get("trigger"), bang.get("cue"), bang.get("duration"), bang.get("switch_ends", false)], ["left_sealed_door", "door_bang", 3.0, false], "round four's sealed door should bang once for 3 s after the player walks away from it, past the switch")
+	_assert_eq(objects.call(2).get("half_clock"), true, "round two should have the half clock")
+	var red: Dictionary = _event(2, "red_screens")
+	_assert_eq([red.get("trigger"), red.get("duration"), red.get("switch_ends", false)], ["room_center", 8.0, false], "round two's screens should go black and red for 8 s from the room's middle, past the switch")
+	_assert_eq(objects.call(2).get("sunken_crts"), true, "round two should have its sunken screens")
+	_assert_eq(objects.call(3).get("scattered_chairs", false), false, "the last round's chairs should stand normally again")
+	_assert_eq(objects.call(3).get("clock_wall"), true, "the last round should have the wall of clocks")
+	_assert_eq(objects.call(3).get("wall_clock", false), false, "the last round's clocks should replace the single clock")
+	var bang: Dictionary = _event(3, "door_bang")
+	_assert_eq([bang.get("trigger"), bang.get("cue"), bang.get("duration"), bang.get("switch_ends", false)], ["left_sealed_door", "door_bang", 3.0, false], "the last round's sealed door should bang once for 3 s after the player walks away from it, past the switch")
 	_assert_true(RoomContentScript.validate().get("ok", false), "the authored rooms with the door's bang should be valid: %s" % [RoomContentScript.validate().get("problems")])
-	_assert_eq(objects.call(5).get("half_clock"), true, "round five should have the half clock")
-	var red: Dictionary = _event(5, "red_screens")
-	_assert_eq([red.get("trigger"), red.get("duration"), red.get("switch_ends", false)], ["room_center", 8.0, false], "round five's screens should go black and red for 8 s from the room's middle, past the switch")
-	_assert_eq(objects.call(5).get("sunken_crts"), true, "round five should have its sunken screens")
+	for round_number in range(1, ChapterOneProgressScript.BASEMENT_ROUND_COUNT + 1):
+		_assert_true(RoomContentScript.events(round_number).all(func(event: Dictionary) -> bool: return event["cue"] not in ["whisper_flicker", "blackout"]), "round %d should neither whisper nor go dark" % round_number)
+	var whisper: Dictionary = RoomContentScript.events(3, FULL_BOX_ROOMS)[0]
+	_assert_eq([whisper.get("trigger"), whisper.get("delay"), whisper.get("duration"), whisper.get("switch_ends")], ["entry_sealed", 2.5, 8.0, true], "a room with the whisper should whisper 2.5 s after the entry shuts, for 8 s, until the switch")
+	var outage: Dictionary = RoomContentScript.room(2, FULL_BOX_ROOMS)
+	var blackout: Dictionary = (outage["events"] as Array)[0]
+	_assert_true(str(blackout.get("cue")) == "blackout" and not blackout.has("duration") and bool(blackout.get("switch_ends")), "a room with the outage should keep it until the switch")
+	_assert_eq(RoomRulesScript.world_state(outage, {}, 2, ["blackout"]).get("lights"), false, "that room should go dark once the outage starts")
+	_assert_eq((RoomRulesScript.world_state(outage, {}, 2, ["blackout"]).get("objects") as Dictionary).get("scattered_chairs", false), false, "its chairs should stand normally in the dark")
+	_assert_eq((RoomRulesScript.world_state(outage, {}, 2, ["blackout"], ["blackout"]).get("objects") as Dictionary).get("scattered_chairs"), true, "they should scatter once the switch brings the light back")
 
 
 ## The demo has no NPC (planner, 2026-11-16), so no round has the `gift` #130 gave round four's NPC to hand over.

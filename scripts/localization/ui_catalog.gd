@@ -143,7 +143,6 @@ const EN: Dictionary = {
 	"F  拾取 · %s\n%s": "F  PICK UP · %s\n%s",
 	"交谈": "Talk",
 	"F  %s · %s": "F  %s · %s",
-	"F  打开门": "F  Open door",
 	"F  使用终端": "F  USE THE TERMINAL",
 	"F  拾取手机": "F  Pick up phone",
 	"F  离开": "F  LEAVE",
@@ -416,7 +415,7 @@ const EN: Dictionary = {
 	"去电脑上拾字并投稿一句话，再回来告诉我。": "Go to the computer, pick up words and post a sentence, then come back and tell me.",
 	"我帮你离开这里。出口的门已经开了。": "I'll help you get out of here. The exit door is open now.",
 	"这个给你：「%s」。%s": "Take this: %s. %s",
-	# Basement NPCs behind the door, rounds two and four (#131).
+	# Basement NPCs behind the door, round two and the last (#131).
 	"这张票印的是明天。可车刚走。你能陪我等下一班吗？": "This ticket is printed for tomorrow. But the bus just left. Will you wait for the next one with me?",
 	"我陪你等。下一班来了再看日期。": "I'll wait with you. We'll check the date when the next one comes.",
 	"迟到者把票折回掌心，往旁边让出半个座位。": "The latecomer folds the ticket back into one palm and makes room for half a seat.",
@@ -697,7 +696,6 @@ const JA: Dictionary = {
 	"F  拾取 · %s\n%s": "F  拾う · %s\n%s",
 	"交谈": "話す",
 	"F  %s · %s": "F  %s · %s",
-	"F  打开门": "F  ドアを開ける",
 	"F  使用终端": "F  端末を使う",
 	"F  拾取手机": "F  スマホを拾う",
 	"F  离开": "F  ここを出る",
@@ -970,7 +968,7 @@ const JA: Dictionary = {
 	"去电脑上拾字并投稿一句话，再回来告诉我。": "コンピューターで言葉を拾って一文投稿してから、戻ってきて教えて。",
 	"我帮你离开这里。出口的门已经开了。": "ここから出るのを手伝うよ。出口のドアはもう開いている。",
 	"这个给你：「%s」。%s": "これを持っていって。「%s」。%s",
-	# Basement NPCs behind the door, rounds two and four (#131).
+	# Basement NPCs behind the door, round two and the last (#131).
 	"这张票印的是明天。可车刚走。你能陪我等下一班吗？": "この切符、日付が明日になってる。でもバスはもう出た。次のを一緒に待ってくれる？",
 	"我陪你等。下一班来了再看日期。": "一緒に待つよ。次のが来たら日付を見よう。",
 	"迟到者把票折回掌心，往旁边让出半个座位。": "遅刻者は切符を手のひらに折りたたみ、座席を半分あけた。",

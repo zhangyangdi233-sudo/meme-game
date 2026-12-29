@@ -16,7 +16,6 @@ const GameEventsScript = preload("res://scripts/game_events.gd")
 
 
 const KEY_SENTENCE := "我只是想让你留在安全的地方。"
-const SECOND_SENTENCE := "你不需要再听见那个声音。"
 const SECOND_SENTENCE_CUT := "你不需要再听见那个声"
 const SENTENCE_SEGMENTS := ["我只是想让你", "留在", "安全的地方。"]
 const EMPTY_SPEAKER_PLATE := "【　　　】"
@@ -113,10 +112,6 @@ func stop() -> void:
 
 func is_playing() -> bool:
 	return _timeline != null and _timeline.is_valid()
-
-
-func get_phase_root(phase_id: String) -> Control:
-	return _phase_roots.get(phase_id, null)
 
 
 func _complete_sequence() -> void:

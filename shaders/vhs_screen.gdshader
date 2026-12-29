@@ -16,7 +16,9 @@ uniform float camcorder : hint_range(0.0, 1.0) = 1.0;
 // The share of `intensity` the tape effects get while the room is clean: the camera leads, the tape is a trace.
 uniform float tape_share : hint_range(0.0, 1.0) = 0.30;
 // How far the lens bows the picture: the share by which the middle is pushed in against the corners.
-uniform float lens_barrel : hint_range(0.0, 0.5) = 0.10;
+uniform float lens_barrel : hint_range(0.0, 0.5) = 0.09;
+// What the lens bows more at its very edge, as a cheap wide one does: nothing in the middle, all in the corners.
+uniform float lens_edge : hint_range(0.0, 0.5) = 0.085;
 // 1 while the player looks at the world with the pointer captured, 0 under a free pointer (`VhsOverlay.set_lens_bowed`).
 // The bow goes with it: a bowed picture would show the terminal's words and the menus' buttons away from where a click
 // lands. So does most of the fringing and of the grain on black, which small type on a black ground does not survive.
@@ -59,7 +61,8 @@ void fragment() {
 	vec2 on_sensor = vec2(centred.x * aspect, centred.y);
 	float r2 = dot(on_sensor, on_sensor) / (aspect * aspect + 1.0);
 	float barrel = lens_barrel * camcorder * lens_bow;
-	vec2 uv = centred * ((1.0 + barrel * r2) / (1.0 + barrel)) * 0.5 + 0.5;
+	float edge = lens_edge * camcorder * lens_bow;
+	vec2 uv = centred * ((1.0 + barrel * r2 + edge * r2 * r2) / (1.0 + barrel + edge)) * 0.5 + 0.5;
 
 	// Tape transport, on top of the lens.
 	float vertical_wobble = sin(uv.y * 34.0 + TIME * 2.6) * 0.0007;

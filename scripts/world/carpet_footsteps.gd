@@ -97,5 +97,10 @@ func stride_for_speed(speed: float) -> float:
 	return lerpf(STRIDE_METERS, RUN_STRIDE_METERS, clampf((speed - walk_speed) / (sprint_speed - walk_speed), 0.0, 1.0))
 
 
+## How far the walker is in the step that sounds next, 0 at a contact, or -1 before the first one is under way.
+func step_progress(speed: float) -> float:
+	return clampf(_distance / stride_for_speed(speed), 0.0, 1.0) if _distance > 0.0 else -1.0
+
+
 func is_stepping() -> bool:
 	return _audio != null and _audio.playing

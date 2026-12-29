@@ -1,10 +1,12 @@
 extends SceneTree
 ## The Reality scene adapter builds chapter one's opening and basement from the imported models: the player starts
-## 29.5 m from the white door, the door is only reachable once the narration is read and the knock heard, opening it
-## walks the player through before the basement replaces the opening, and the knock is played once and pauses.
+## 29.5 m from the white door, which opens by itself once the narration is read and the knock heard, on an elevator that
+## exists only through its doorway and rides the player down before the basement replaces the opening; and the knock is
+## played once and pauses.
 
 const RealitySceneAdapterScript = preload("res://scripts/world/reality_scene_adapter.gd")
 const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
+const ElevatorCarScript = preload("res://scripts/world/elevator_car.gd")
 const GameEventBusScript = preload("res://scripts/ui/game_event_bus.gd")
 const GameEventsScript = preload("res://scripts/game_events.gd")
 const RegistryScript = preload("res://framework/service_registry.gd")
@@ -17,6 +19,7 @@ var _failures: Array[String] = []
 var _knocks_heard := 0
 var _exits_crossed := 0
 var _passages_entered := 0
+var _boardings_heard := 0
 
 
 func _init() -> void:
@@ -44,10 +47,13 @@ func _run() -> void:
 	bus.subscribe(GameEventsScript.OPENING_KNOCK_FINISHED, func(_payload: Dictionary) -> void: _knocks_heard += 1)
 	bus.subscribe(GameEventsScript.BASEMENT_EXIT_CROSSED, func(_payload: Dictionary) -> void: _exits_crossed += 1)
 	bus.subscribe(GameEventsScript.PASSAGE_DOOR_ENTERED, func(_payload: Dictionary) -> void: _passages_entered += 1)
+	bus.subscribe(GameEventsScript.OPENING_ELEVATOR_BOARDED, func(_payload: Dictionary) -> void: _boardings_heard += 1)
 	await _test_the_opening_starts_far_from_the_white_door()
 	await _test_the_door_waits_for_the_narration_and_the_knock()
 	await _test_the_knock_plays_on_its_line_once_and_pauses()
-	await _test_opening_the_door_walks_through_into_the_basement()
+	await _test_the_knock_is_waited_for_five_seconds()
+	await _test_the_elevator_takes_the_player_to_the_basement()
+	await _test_the_hidden_floors_button_comes_up_under_the_held_look()
 	await _test_the_basement_is_a_room_to_walk_in()
 	await _test_the_room_state_changes_the_basement()
 	await _test_a_pose_saved_in_another_stage_starts_on_the_spawn()
@@ -62,6 +68,9 @@ func _run() -> void:
 	await _test_a_save_keeps_the_knocking_of_each_round()
 	await _test_the_sealed_door_never_opens()
 	await _test_the_entry_door_shuts_behind_the_player()
+	await _test_the_elevator_fills_the_basements_doorway()
+	_test_the_elevator_is_dressed()
+	await _test_the_stairs_leave_no_gaps()
 	await _test_the_exit_opens_once_delivered_and_walking_out_is_reported()
 	await _test_the_exit_door_stays_locked_while_another_object_is_the_exit()
 	await _test_every_exit_object_stands_in_every_round()
@@ -69,7 +78,8 @@ func _run() -> void:
 	await _test_every_exit_object_leaves_through_one_shared_transition()
 	await _test_settings_hold_the_exit_transition()
 	await _test_a_new_round_starts_again_at_the_top_of_the_stairs()
-	await _test_the_fifth_exit_leads_to_the_white_door_passage()
+	await _test_a_rounds_portal_leads_to_the_white_door_passage()
+	await _test_the_last_exit_leads_into_the_dream()
 	await _test_walking_into_the_light_is_reported_once_and_walks_the_player_through()
 	await _test_the_phone_lies_on_the_table_until_it_is_picked_up()
 	await _test_an_owned_phone_is_not_laid_on_the_table_again()
@@ -95,20 +105,30 @@ func _test_the_opening_starts_far_from_the_white_door() -> void:
 func _test_the_door_waits_for_the_narration_and_the_knock() -> void:
 	var reading := _at_line(ProgressScript.KNOCK_LINE_INDEX)
 	var adapter = await _adapter(reading)
-	_stand_at_door(adapter)
-	adapter.refresh_nearby_actor(_deps(reading))
-	_assert_eq(str(adapter.nearby_outcome().get("kind")), "none", "the door should not answer while the narration is read")
+	var stage = adapter.get_parent().find_child("ChapterOneStage", true, false)
+	var elevator = stage.find_child("Elevator", true, false)
+	_play(adapter, reading, 5.0)
+	_assert_true(not stage.opening_door_open() and not elevator.visible, "the door should stay shut while the narration is read")
 	var read_unknocked := _read_to_end(reading)
-	adapter.refresh_nearby_actor(_deps(read_unknocked))
-	_assert_eq(str(adapter.nearby_outcome().get("kind")), "none", "the door should not answer before the knock finishes")
+	_play(adapter, read_unknocked, 5.0)
+	_assert_true(not stage.opening_door_open() and not elevator.visible, "the door should stay shut before the knock finishes")
 	var ready := ProgressScript.complete_knock(read_unknocked)
+	_play(adapter, ready, 0.1)
+	_assert_true(not elevator.visible, "the door should take a breath before it opens")
+	adapter.set_paused(true)
+	_play(adapter, ready, 5.0)
+	_assert_true(not elevator.visible, "open settings should hold the door")
+	adapter.set_paused(false)
+	_play(adapter, ready, 1.0)
+	_assert_true(elevator.visible and elevator.doors_open == 1.0, "the opening door should show the elevator with its doors open")
+	_assert_true(stage.find_child("ElevatorDing", true, false) != null, "the elevator should carry its chime")
+	_play(adapter, ready, 3.0)
+	_assert_true(stage.opening_door_open(), "the door should open without the player")
+	var light := stage.find_child("OpeningDoor_LightPlane", true, false) as Node3D
+	_assert_true(light != null and not light.visible, "the white light should be gone once the door stands open")
+	_stand_at_door(adapter)
 	adapter.refresh_nearby_actor(_deps(ready))
-	var outcome: Dictionary = adapter.nearby_outcome()
-	_assert_eq(str(outcome.get("kind")), "door", "the door should answer once the narration is read and the knock heard")
-	_assert_eq(str(outcome.get("action")), "open_door", "the door's action should be to open it")
-	adapter.player.position = adapter.pose().get("player_position") + Vector3(0, 0, 6)
-	adapter.refresh_nearby_actor(_deps(ready))
-	_assert_eq(str(adapter.nearby_outcome().get("kind")), "none", "the door should not answer from afar")
+	_assert_eq(str(adapter.nearby_outcome().get("kind")), "none", "the open door should ask for no key")
 	await _free(adapter)
 
 
@@ -147,35 +167,154 @@ func _test_the_knock_plays_on_its_line_once_and_pauses() -> void:
 	await _free(rebuilt)
 
 
-func _test_opening_the_door_walks_through_into_the_basement() -> void:
+## The opening waits for five seconds of the knock, not for its recording's silent end (planner, 2026-12-17); open settings
+## hold the count with the sound.
+func _test_the_knock_is_waited_for_five_seconds() -> void:
+	var due := _at_line(ProgressScript.KNOCK_LINE_INDEX)
+	var adapter = await _adapter(due)
+	adapter.ensure_floor_current(_deps(due))
+	var stage = adapter.get_parent().find_child("ChapterOneStage", true, false)
+	_assert_eq(ChapterOneStage.KNOCK_SECONDS, 5.0, "the knock should be waited for five seconds")
+	stage.set_process(false)
+	var heard_before := _knocks_heard
+	stage._process(4.8 - stage._knock_clock)
+	_assert_eq(_knocks_heard, heard_before, "the knock should still be going on just before its five seconds")
+	adapter.set_paused(true)
+	stage._process(3.0)
+	_assert_eq(_knocks_heard, heard_before, "open settings should hold the knock's count")
+	adapter.set_paused(false)
+	stage._process(0.3)
+	_assert_eq(_knocks_heard, heard_before + 1, "the knock should be over after five seconds")
+	stage._process(3.0)
+	_assert_eq(_knocks_heard, heard_before + 1, "it should be over once")
+	await _free(adapter)
+
+
+## Walking in through the doorway is the only way into the elevator. The level changes round the same car behind its
+## shut doors, and they open on the basement's stairs for the player to walk out.
+func _test_the_elevator_takes_the_player_to_the_basement() -> void:
 	var ready := ProgressScript.complete_knock(_read_to_end(_at_line(ProgressScript.KNOCK_LINE_INDEX)))
 	var adapter = await _adapter(ready)
-	_stand_at_door(adapter)
-	adapter.refresh_nearby_actor(_deps(ready))
-	var started: Dictionary = adapter.apply_interaction({"action": "open_door"})
-	_assert_eq(str(started.get("kind")), "door", "opening the door should report a door outcome")
-	_assert_true(bool(started.get("interaction_active")), "the door opening should hold the player")
+	var stage = adapter.get_parent().find_child("ChapterOneStage", true, false)
+	_play(adapter, ready, 4.0)
+	var elevator = stage.find_child("Elevator", true, false)
+	var boarded_before := _boardings_heard
+	# Round the door: the place behind it is empty, however near.
+	for at: Vector3 in [Vector3(1.8, 0.04, -17.0), Vector3(1.8, 0.04, -19.0), Vector3(0.1, 0.04, -19.0)]:
+		adapter.player.position = at
+		stage.track_player(at)
+	_assert_true(not elevator.holds_player(), "walking round the door should not put the player in the elevator")
+	_assert_eq(_boardings_heard, boarded_before, "nobody should board from behind the door")
+	_assert_eq((elevator.find_child("ElevatorWalls", true, false) as StaticBody3D).collision_layer, 0, "nothing behind the door should be solid")
+	adapter.player.position = Vector3(0.0, 0.04, -16.6)
+	stage.track_player(adapter.player.position)
+	adapter.yaw = 0.0
+	Input.action_press("reality_forward")
+	for frame in 60:
+		adapter.update_player(1.0 / 60.0, _deps(ready))
+		await physics_frame
+	Input.action_release("reality_forward")
+	_assert_true(elevator.holds_player(), "walking in through the doorway should put the player in the elevator: %s" % str(adapter.player.position))
+	_assert_eq(_boardings_heard, boarded_before + 1, "boarding the elevator should be reported once")
+	_assert_true(adapter.player.position.z > -19.7, "the car's rear wall should stop the player: %s" % str(adapter.player.position))
+	var started: Dictionary = adapter.apply_interaction({"action": "ride_elevator"})
+	_assert_eq(str(started.get("kind")), "elevator", "the ride should report an elevator outcome")
+	_assert_true(not bool(started.get("interaction_active")), "the player should keep their feet and look during the ride")
+	_assert_true(adapter.world_save_pose().is_empty(), "a save during the ride should keep no pose of the opening")
 	var opened := ProgressScript.open_door(ready)
-	var before: Vector3 = adapter.pose().get("player_position")
 	adapter.apply_interaction({"action": "end"})
-	_assert_eq(str(adapter.interaction_outcome().get("kind")), "door", "leaving an interaction should not cancel the door opening")
+	_assert_eq(str(adapter.interaction_outcome().get("kind")), "elevator", "leaving an interaction should not cancel the ride")
 	adapter.ensure_floor_current(_deps(opened))
-	_assert_true(adapter.get_parent().find_child("OpeningKnock", true, false) != null, "the opening should stay built while the door opens")
+	_assert_true(adapter.get_parent().find_child("OpeningKnock", true, false) != null, "the opening should stay built while the elevator rides")
 	adapter.set_paused(true)
-	adapter.update_player(0.5, _deps(opened))
-	_assert_near(float(adapter.interaction_outcome().get("progress")), 0.0, 0.001, "a paused door should not move")
+	_play(adapter, opened, 0.5)
+	_assert_near(float(adapter.interaction_outcome().get("progress")), 0.0, 0.001, "a paused ride should not move")
 	adapter.set_paused(false)
-	adapter.update_player(0.5, _deps(opened))
-	var midway: Dictionary = adapter.interaction_outcome()
-	_assert_true(float(midway.get("progress")) > 0.0 and float(midway.get("progress")) < 1.0, "the door opening should report its progress")
-	var moved: Vector3 = adapter.pose().get("player_position")
-	_assert_true(moved.z < before.z, "the camera should push toward the door while it opens")
-	for step in 20:
-		adapter.update_player(0.25, _deps(opened))
-	_assert_eq(str(adapter.interaction_outcome().get("kind")), "none", "the door opening should end")
-	adapter.ensure_floor_current(_deps(opened))
-	_assert_true(adapter.get_parent().find_child("OpeningKnock", true, false) == null, "the opening should be gone once the door has opened")
-	_assert_true(adapter.get_parent().find_child("BasementRoom", true, false) != null, "the basement should replace the opening")
+	_play(adapter, opened, 3.0)
+	_assert_near(elevator.doors_open, 0.0, 0.001, "the elevator should shut its doors")
+	Input.action_press("reality_back")
+	for frame in 60:
+		adapter.update_player(1.0 / 60.0, _deps(opened))
+		await physics_frame
+	Input.action_release("reality_back")
+	_assert_true(adapter.player.position.z < -18.4, "the shut doors should keep the player in: %s" % str(adapter.player.position))
+	adapter.yaw = 30.0
+	adapter.pitch = -5.0
+	var seat: Vector3 = elevator.transform.affine_inverse() * adapter.player.position
+	var carried: Array[Transform3D] = []
+	adapter.view_carried.connect(func(by: Transform3D) -> void: carried.append(by))
+	for frame in 600:
+		_play(adapter, opened, 0.05)
+		await process_frame
+		if not carried.is_empty():
+			break
+	_assert_eq(carried.size(), 1, "the level should change round the car once")
+	_assert_true(adapter.get_parent().find_child("OpeningKnock", true, false) == null, "the opening should be gone once the car has left it")
+	_assert_true(adapter.get_parent().find_child("BasementRoom", true, false) != null, "the basement should stand outside the shut doors")
+	stage = adapter.get_parent().find_child("ChapterOneStage", true, false)
+	_assert_true(stage.find_child("Elevator", false, false) == elevator, "the player should still be in the same car")
+	_assert_near(elevator.doors_open, 0.0, 0.001, "the doors should be shut while the level changes")
+	var hum := stage.find_child("BasementHum", true, false) as AudioStreamPlayer
+	_assert_true(hum.volume_db < -60.0, "the basement should not be heard through the shut doors")
+	_assert_true((elevator.transform.affine_inverse() * adapter.player.position).distance_to(seat) < 0.01, "the player should stand in the car where they stood")
+	_assert_near(angle_difference(deg_to_rad(adapter.yaw), deg_to_rad(30.0 + 90.0)), 0.0, 0.001, "the player's look should turn with the car")
+	_assert_near(adapter.pitch, -5.0, 0.001, "the player's look should keep its height")
+	_assert_eq(str(adapter.interaction_outcome().get("kind")), "elevator", "the ride should go on in the basement")
+	_assert_true(adapter.world_save_pose().is_empty(), "a save before the doors open should start the basement on its landing")
+	_play(adapter, opened, 8.0)
+	_assert_eq(str(adapter.interaction_outcome().get("kind")), "none", "the ride should end")
+	_assert_near(elevator.doors_open, 1.0, 0.001, "the doors should open on the basement")
+	_assert_eq(stage._level_open, 1.0, "the basement should be heard and glow in full once the doors are open")
+	adapter.yaw = -90.0
+	Input.action_press("reality_forward")
+	for frame in 60:
+		adapter.update_player(1.0 / 60.0, _deps(opened))
+		await physics_frame
+	Input.action_release("reality_forward")
+	_assert_true(not elevator.holds_player() and adapter.player.position.x > -3.0, "the player should walk out onto the landing: %s" % str(adapter.player.position))
+	_assert_near(adapter.player.position.y, 2.7, 0.06, "the landing should be level with the car")
+	_assert_true(adapter.chapter_contains(adapter.player.position), "the landing should be in the basement's bounds")
+	await _free(adapter)
+
+
+## Where the hidden floor can be reached the ride first holds the look on the empty place until the fourth button is up.
+func _test_the_hidden_floors_button_comes_up_under_the_held_look() -> void:
+	var ready := ProgressScript.complete_knock(_read_to_end(_at_line(ProgressScript.KNOCK_LINE_INDEX)))
+	var adapter = await _adapter(ready)
+	_play(adapter, ready, 4.0)
+	var stage = adapter.get_parent().find_child("ChapterOneStage", true, false)
+	var elevator = stage.find_child("Elevator", true, false)
+	for at: Vector3 in [Vector3(0.0, 0.04, -17.5), Vector3(0.0, 0.04, -19.1)]:
+		adapter.player.position = at
+		stage.track_player(at)
+	var plate := elevator.find_child("COP_Blank_4", true, false) as Node3D
+	var button := elevator.find_child("COP_Button_4", true, false) as Node3D
+	var number := elevator.find_child("Btn_4", true, false) as Node3D
+	_assert_true(plate.visible and not button.visible and not number.visible, "the fourth button's place should start empty")
+	adapter.apply_interaction({"action": "ride_elevator", "reveals_hidden_floor": true})
+	adapter.yaw = 170.0
+	_play(adapter, ready, 2.0)
+	var held: Dictionary = adapter.interaction_outcome()
+	_assert_true(bool(held.get("interaction_active")), "the look should be held on the empty place")
+	_assert_true(plate.visible and not button.visible, "the place should still be empty when the look arrives")
+	var pose: Dictionary = adapter.pose()
+	var eye: Vector3 = pose.get("view_position")
+	var look := Basis.from_euler(Vector3(deg_to_rad(float(pose["pitch"])), deg_to_rad(float(pose["yaw"])), 0.0)) * Vector3.FORWARD
+	_assert_true(look.angle_to((plate.global_transform * plate.get_aabb().get_center()) - eye) < deg_to_rad(2.0), "the view should look straight at the empty place")
+	_assert_true(float(pose.get("fov")) < 40.0, "the view should narrow on the place")
+	_play(adapter, ready, 2.0)
+	_assert_true(button.visible and number.visible and not plate.visible, "the fourth button should have come up")
+	_play(adapter, ready, 2.2)
+	_assert_true(not bool(adapter.interaction_outcome().get("interaction_active")), "the player should get the look back")
+	_assert_near(adapter.yaw, 170.0, 0.01, "the player's own look should be where they left it")
+	var opened := ProgressScript.open_door(ready)
+	for frame in 600:
+		_play(adapter, opened, 0.05)
+		await process_frame
+		if str(adapter.interaction_outcome().get("kind")) == "none":
+			break
+	_assert_eq(str(adapter.interaction_outcome().get("kind")), "none", "the ride should end")
+	_assert_true(button.visible and not plate.visible, "the fourth button should stay up in the basement")
 	await _free(adapter)
 
 
@@ -310,7 +449,7 @@ func _test_the_tower_street_still_builds_without_chapter_progress() -> void:
 
 
 func _test_each_round_stands_its_npc_in_reach() -> void:
-	var labels := ["护灯人", "迟到者", "回声住户", "抄写员", "无名信徒"]
+	var labels := ["护灯人", "迟到者", "抄写员"]
 	for round_number in range(1, ProgressScript.BASEMENT_ROUND_COUNT + 1):
 		var progress := ProgressScript.jump_to_round(ProgressScript.initial(), round_number)
 		var adapter = await _adapter(progress)
@@ -396,7 +535,7 @@ func _test_the_npc_behind_the_sealed_door_knocks_until_first_talked_to() -> void
 ## A save brings each round back as it was: a round not talked to yet goes on knocking, one talked to stays quiet.
 func _test_a_save_keeps_the_knocking_of_each_round() -> void:
 	var cycle := ChapterOneStage.DOOR_KNOCK_SECONDS + ChapterOneStage.DOOR_KNOCK_PAUSE_SECONDS
-	for round_number: int in [2, 4]:
+	for round_number: int in [2, 3]:
 		var fresh := ProgressScript.normalize(ProgressScript.jump_to_round(ProgressScript.initial(), round_number))
 		var adapter = await _adapter(fresh)
 		adapter.ensure_floor_current(_deps(fresh))
@@ -415,7 +554,7 @@ func _test_a_save_keeps_the_knocking_of_each_round() -> void:
 
 ## The door under the landing never opens: in front of it F talks to the one behind it, even once the exit door is open.
 func _test_the_sealed_door_never_opens() -> void:
-	var progress := ProgressScript.deliver(ProgressScript.talk_to_npc(ProgressScript.jump_to_round(ProgressScript.initial(), 4)), ["door"])
+	var progress := ProgressScript.deliver(ProgressScript.talk_to_npc(ProgressScript.jump_to_round(ProgressScript.initial(), 2)), ["door"])
 	var adapter = await _adapter(progress)
 	adapter.ensure_floor_current(_deps(progress))
 	var sealed := adapter.get_parent().find_child("StairCloset_Door", true, false) as Node3D
@@ -432,20 +571,94 @@ func _test_the_sealed_door_never_opens() -> void:
 	await _free(adapter)
 
 
+## Round one's entry is the elevator the player came by, the later rounds' the model's own door.
 func _test_the_entry_door_shuts_behind_the_player() -> void:
-	var progress := ProgressScript.jump_to_round(ProgressScript.initial(), 1)
-	var adapter = await _adapter(progress)
-	var entry := adapter.get_parent().find_child("EntryDoorPivot", true, false) as Node3D
-	_assert_true(entry != null and absf(entry.rotation_degrees.y) > 45.0, "the entry door should stand open when the round starts")
-	Input.action_press("reality_forward")
-	for frame in 150:
-		adapter.update_player(1.0 / 60.0, _deps(progress))
-		await physics_frame
-	Input.action_release("reality_forward")
-	for frame in 90:
-		await process_frame
-	_assert_true(entry != null and absf(entry.rotation_degrees.y) < 1.0, "the entry door should shut once the player goes down the stairs")
+	for round_number in [1, 2]:
+		var progress := ProgressScript.jump_to_round(ProgressScript.initial(), round_number)
+		var adapter = await _adapter(progress)
+		var entry := adapter.get_parent().find_child("EntryDoorPivot", true, false) as Node3D
+		var elevator = adapter.get_parent().find_child("Elevator", true, false)
+		_assert_eq(elevator != null, round_number == 1, "only round one should have the elevator (round %d)" % round_number)
+		_assert_eq(entry != null, round_number == 2, "only a later round should have the entry's own door (round %d)" % round_number)
+		if round_number == 1:
+			_assert_near(elevator.doors_open, 1.0, 0.001, "the elevator should stand open when the round starts")
+		else:
+			_assert_true(absf(entry.rotation_degrees.y) > 45.0, "the entry door should stand open when the round starts")
+		Input.action_press("reality_forward")
+		for frame in 150:
+			adapter.update_player(1.0 / 60.0, _deps(progress))
+			await physics_frame
+		Input.action_release("reality_forward")
+		for frame in 180:
+			await process_frame
+		if round_number == 1:
+			_assert_near(elevator.doors_open, 0.0, 0.001, "the elevator should shut once the player goes down the stairs")
+		else:
+			_assert_true(absf(entry.rotation_degrees.y) < 1.0, "the entry door should shut once the player goes down the stairs")
+		await _free(adapter)
+
+
+## The elevator's doors stand in the basement's doorway itself: the metal frame fills it from edge to edge, level with
+## the wall's face, with no landing wall of its own round it.
+func _test_the_elevator_fills_the_basements_doorway() -> void:
+	var adapter = await _adapter(ProgressScript.jump_to_round(ProgressScript.initial(), 1))
+	var elevator: Node3D = adapter.get_parent().find_child("Elevator", true, false)
+	var frame := AABB()
+	for part: MeshInstance3D in elevator.find_children("*", "MeshInstance3D", true, false):
+		_assert_true(part.mesh.surface_get_material(0).resource_name != "WB_Stone", "no marble should stand round the doors: %s" % part.name)
+		if part.name == "Landing_WB_Metal":
+			frame = part.global_transform * part.get_aabb()
+	_assert_near(frame.end.x, -3.2, 0.01, "the frame should be level with the wall's face")
+	_assert_true(frame.position.z < -2.4 and frame.end.z > -1.34 and frame.end.y > 4.9, "the frame should reach the doorway's edges: %s" % str(frame))
 	await _free(adapter)
+
+
+## Every part of the car has a surface of its own kind and the baked light; the lit signs are the floor's number and the
+## panel's arrow down, and lighting another floor puts the first out.
+func _test_the_elevator_is_dressed() -> void:
+	var car := ElevatorCarScript.new()
+	root.add_child(car)
+	_assert_true(car.build(), "the car should build")
+	var kinds := {}
+	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		var kind := part.mesh.surface_get_material(0).resource_name
+		kinds[kind] = true
+		var material := part.material_override as ShaderMaterial
+		_assert_true(material != null and material.get_shader_parameter("light_map") != null, "%s should take the baked light" % part.name)
+		_assert_true(ElevatorCarScript.SURFACES.has(kind), "%s has no surface" % kind)
+	for kind: String in ["WB_Wall", "WB_Floor", "WB_Metal", "WB_Panel", "WB_Sticker", "WB_Print"]:
+		_assert_true(kinds.has(kind), "the car should have a part of %s" % kind)
+	for path: String in [ElevatorCarScript.GOLD_PATH, ElevatorCarScript.CARPET_PATH, ElevatorCarScript.STEEL_PATH, ElevatorCarScript.GRIME_PATH]:
+		_assert_true(load(path) is Texture2D, "%s should load" % path)
+	var glows := func(part_name: String) -> bool:
+		var part := car.find_child(part_name, true, false) as MeshInstance3D
+		var energy: Variant = (part.material_override as ShaderMaterial).get_shader_parameter("glow_energy")
+		return energy != null and float(energy) > 0.0
+	car.light_floor(1)
+	_assert_true(glows.call("Btn_1") and glows.call("Ind_1") and not glows.call("Btn_2"), "only the floor's own number should be lit")
+	car.light_floor(2)
+	_assert_true(not glows.call("Btn_1") and glows.call("Btn_2"), "the next floor should put the first out")
+	_assert_true(glows.call("Arrow_Down") and not glows.call("Arrow_Up"), "the arrow down should stand lit")
+	car.free()
+
+
+## The model's steps stopped short of the wall, and its landing lay under the top tread: the gaps showed the void.
+func _test_the_stairs_leave_no_gaps() -> void:
+	for round_number in [1, 2]:
+		var adapter = await _adapter(ProgressScript.jump_to_round(ProgressScript.initial(), round_number))
+		var room: Node = adapter.get_parent().find_child("BasementRoom", true, false)
+		var bounds := func(part_name: String) -> AABB:
+			var part := room.find_child(part_name, true, false) as MeshInstance3D
+			return part.global_transform * part.get_aabb()
+		for number in range(1, 16):
+			var step: AABB = bounds.call("Stair_Step_%02d" % number)
+			_assert_near(step.position.x, -3.2, 0.001, "step %d should reach the wall" % number)
+			_assert_near(step.end.x, -1.85, 0.001, "step %d should keep its side at the railing" % number)
+		var landing: AABB = bounds.call("Stair_UpperLanding")
+		var tread: AABB = bounds.call("Carpet_Tread_15")
+		_assert_near(landing.end.y, tread.end.y, 0.001, "the landing's carpet should be level with the top tread")
+		_assert_true(tread.position.z < landing.end.z - 0.01, "the top tread should tuck in under the landing")
+		await _free(adapter)
 
 
 func _test_the_room_state_changes_the_basement() -> void:
@@ -513,6 +726,9 @@ func _test_every_exit_object_stands_in_every_round() -> void:
 		var adapter = await _adapter(ProgressScript.jump_to_round(ProgressScript.initial(), round_number))
 		for object_name: String in RoomContentScript.EXIT_OBJECTS:
 			var reaches: Array = adapter.chapter_exit_reaches(object_name)
+			if object_name == "door" and round_number == ProgressScript.BASEMENT_ROUND_COUNT:
+				_assert_eq(reaches, [], "the last round's door should take no F: the elevator behind it is walked into")
+				continue
 			_assert_true(not reaches.is_empty(), "round %d should stand the %s" % [round_number, object_name])
 			for reach: Vector3 in reaches:
 				_assert_true(adapter.chapter_contains(reach), "round %d's %s should be reachable inside the room: %s" % [round_number, object_name, reach])
@@ -627,10 +843,10 @@ func _test_a_new_round_starts_again_at_the_top_of_the_stairs() -> void:
 	await _free(adapter)
 
 
-func _test_the_fifth_exit_leads_to_the_white_door_passage() -> void:
-	var fifth := ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 5), ["door"])
-	var adapter = await _adapter(fifth)
-	var passage := ProgressScript.leave_round(fifth, "door")
+func _test_a_rounds_portal_leads_to_the_white_door_passage() -> void:
+	var second := ProgressScript.jump_to_round(ProgressScript.initial(), 2)
+	var adapter = await _adapter(second)
+	var passage := ProgressScript.leave_round_by_portal(second)
 	adapter.ensure_floor_current(_deps(passage))
 	await process_frame
 	var parent: Node = adapter.get_parent()
@@ -649,8 +865,37 @@ func _test_the_fifth_exit_leads_to_the_white_door_passage() -> void:
 	await _free(adapter)
 
 
+func _test_the_last_exit_leads_into_the_dream() -> void:
+	var last := ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT), ["door"])
+	var adapter = await _adapter(last)
+	var parent: Node = adapter.get_parent()
+	adapter.yaw = 70.0
+	var dream := ProgressScript.leave_round(last, "door")
+	adapter.ensure_floor_current(_deps(dream))
+	await process_frame
+	_assert_true(adapter.in_dream(), "the last exit should lead into the dream")
+	_assert_true(parent.find_child("BasementRoom", true, false) == null and parent.find_child("OpeningWorld", true, false) == null, "the dream should replace the basement")
+	_assert_true(not adapter.floor.visible, "the dream should not show the tower's street")
+	_assert_eq(adapter.yaw, 0.0, "the player should look at the open door")
+	_assert_true(adapter.world_save_pose().is_empty(), "the dream should save no pose: it is walked from its beginning")
+	adapter.refresh_nearby_actor(_deps(dream))
+	_assert_eq(str(adapter.nearby_outcome().get("kind", "none")), "none", "the dream should offer no F")
+	_passages_entered = 0
+	adapter._ending.passage.entered.emit()
+	_assert_eq(_passages_entered, 1, "stepping into the dream's elevator should be reported once")
+	_assert_eq(str(adapter.interaction_outcome().get("kind")), "ending", "the dark should be an outcome of its own")
+	var ended := ProgressScript.cross_passage(dream)
+	adapter.ensure_floor_current(_deps(ended))
+	_assert_true(adapter.in_dream(), "the dream should stand while the screen goes black")
+	await _free(adapter)
+	var late = await _adapter(ended)
+	_assert_true(not late.in_dream() and not late.floor.visible, "a demo already ended should build neither the dream nor the tower's street")
+	await _free(late)
+
+
 func _test_walking_into_the_light_is_reported_once_and_walks_the_player_through() -> void:
-	var passage := ProgressScript.leave_round(ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 5), ["door"]), "door")
+	var passage := ProgressScript.leave_round_by_portal(ProgressScript.jump_to_round(ProgressScript.initial(), 2))
+	_passages_entered = 0
 	var adapter = await _adapter(passage)
 	var door: Vector3 = adapter.chapter_door_position()
 	var parent: Node = adapter.get_parent()
@@ -673,8 +918,8 @@ func _test_walking_into_the_light_is_reported_once_and_walks_the_player_through(
 	_assert_eq(str(adapter.interaction_outcome().get("kind")), "none", "the walk through should end")
 	adapter.ensure_floor_current(_deps(ended))
 	await process_frame
-	_assert_true(parent.find_child("OpeningWorld", true, false) != null, "the demo's end should stay on the passage behind its screen")
-	_assert_true(not adapter.floor.visible, "the demo's end should not build the tower's street")
+	_assert_true(parent.find_child("BasementRoom", true, false) != null, "the light should lead to the next round")
+	_assert_true(not adapter.floor.visible, "the next round should not build the tower's street")
 	await _free(adapter)
 
 
@@ -758,6 +1003,13 @@ func _deps(progress: Dictionary) -> Dictionary:
 		"chapter_one_progress": progress,
 		"view_state": "npc_up",
 	}
+
+
+## Plays `seconds` of the stage the way the host drives it.
+func _play(adapter, progress: Dictionary, seconds: float) -> void:
+	for step in roundi(seconds / 0.05):
+		adapter.ensure_floor_current(_deps(progress))
+		adapter.update_player(0.05, _deps(progress))
 
 
 func _stand_at_door(adapter) -> void:

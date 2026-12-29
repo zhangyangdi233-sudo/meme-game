@@ -91,7 +91,7 @@ Set `GODOT_BIN` once per shell session, then use the batch runner:
 ```powershell
 $env:GODOT_BIN = 'C:\Godot\Godot_v4.6.3-stable_win64.exe'
 tools\run_tests.bat -Fast          # module tests only (skips main-scene loads)
-tools\run_tests.bat                # full suite (44 GDScript + 2 Python)
+tools\run_tests.bat                # full suite (160 GDScript + 2 Python)
 tools\run_tests.bat -Filter social # filename filter
 ```
 
@@ -138,3 +138,7 @@ The requirement-to-evidence audit and rendered capture paths are recorded in `do
 ## Third-party Addon
 
 `addons/richtext2/` contains RichTextLabel2 v1.14 by chairfull under the MIT license. Its license is preserved at `addons/richtext2/LICENSE`.
+
+## Third-party Code
+
+The crimson eyes of the elevator ride (`shaders/elevator_ride_eye.gdshader`, `scripts/world/elevator_ride_eyes.gd`) are worked out after [crimson-ascii-eye](https://github.com/Deathmetal-1/crimson-ascii-eye) by larp.archive under the MIT license. Its license is at `assets/elevator_ride/LICENSE-crimson-ascii-eye.txt`; an export leaves text files out, so it has to be put beside the program of every build, the demo's too.

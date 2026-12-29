@@ -32,7 +32,7 @@ func enter() -> void:
 
 ## 既有縫保持原樣
 
-- Host 對 Reality scene adapter 仍走 interaction outcome 與 look pose，不用節點 signal 當這條 API。
+- Host 對 Reality scene adapter 仍走 interaction outcome 與 look pose，不用節點 signal 當這條 API。例外只有必須在同一個 tick 內接住的事：`nearby_targets_changed`、`view_carried`（連人帶視角搬走）、`sight_cut`（換成電梯監視器的畫面，或換回來）。
 - Framework 的 `FlowState` 仍是 `enter` / `exit` / `handle_input`。Framework 不 preload、不點名遊戲畫面。
 - 遊戲態可以對自己的信號或抽象契約說話；不要把標題、樓層、手機塞進 Framework。
 

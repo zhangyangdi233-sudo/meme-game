@@ -1,6 +1,8 @@
 extends SceneTree
 ## The words a basement round drops follow the pollution so far: every round can still spell three exit rules nobody
-## has used up, whatever the player posted before, and a save brings the same words back.
+## has used up, whatever the player posted before, and a save brings the same words back. The demo's rounds offer one or
+## two ways out since 2026-12-16 and say so in their own data (checked last); the rest is played on rooms that offer the
+## whole rule box, three of it to be kept clean.
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
 const LanguageMaterialScript = preload("res://scripts/game/language_material.gd")
@@ -12,6 +14,7 @@ const StateScript = preload("res://scripts/meme_game_state.gd")
 const WordDropScript = preload("res://scripts/game/word_drop.gd")
 
 const GUARANTEED := 3
+const FULL_BOX_ROOMS := "res://tests/fixtures/rooms_full_box.json"
 
 var _failures: Array[String] = []
 
@@ -26,6 +29,7 @@ func _init() -> void:
 	test_the_crt_and_the_phone_drop_the_same_words()
 	test_the_tower_keeps_the_whole_pool()
 	test_the_guarantee_comes_from_the_floor_data()
+	test_the_demo_keeps_every_way_out_it_offers()
 	if _failures.is_empty():
 		print("word drop tests passed")
 		quit(0)
@@ -101,6 +105,7 @@ func test_the_save_brings_the_same_drop_back() -> void:
 	_escape_by(game, _clean_exits(game)[0])
 	_assert_true(_leave(game), "the exit should lead on")
 	var loaded := StateScript.new()
+	loaded.room_data_path = FULL_BOX_ROOMS
 	_assert_true(loaded.load_save_data(game.to_save_data()), "the save should load")
 	_assert_eq(loaded.get_pickup_unit_pool("zh"), game.get_pickup_unit_pool("zh"), "the save should drop the same words")
 	_assert_eq(_ids(_clean_exits(loaded)), _ids(_clean_exits(game)), "the save should keep the same exit rules")
@@ -123,7 +128,7 @@ func test_the_tower_keeps_the_whole_pool() -> void:
 
 
 func test_the_guarantee_comes_from_the_floor_data() -> void:
-	var room: Dictionary = RoomContentScript.room(1)
+	var room: Dictionary = RoomContentScript.room(1, FULL_BOX_ROOMS)
 	_assert_eq(room.get("guaranteed_exit_rules"), GUARANTEED, "the floor should say how many exit rules a round drops")
 	_assert_eq(WordDropScript.dropped_exit_rules(room, "zh", {}, PolicyScript.settings()).size(), GUARANTEED, "a clean round should drop that many")
 	var fewer := room.duplicate(true)
@@ -132,6 +137,21 @@ func test_the_guarantee_comes_from_the_floor_data() -> void:
 	var none := room.duplicate(true)
 	none["guaranteed_exit_rules"] = 0
 	_assert_eq(WordDropScript.units(none, "zh", {}, PolicyScript.settings()), (room["words"] as Dictionary)["zh"], "without a guarantee a round drops its own words only")
+
+
+## Whichever way out of the demo's rounds the player takes, every next round still spells all the ways out it offers.
+func test_the_demo_keeps_every_way_out_it_offers() -> void:
+	for pick in [0, 1]:
+		var game := _basement()
+		game.room_data_path = RoomContentScript.ROOMS_PATH
+		for round_number in range(1, ProgressScript.BASEMENT_ROUND_COUNT + 1):
+			var offered: Array = RoomRulesScript.exit_rules(_room(game))
+			var clean := _clean_exits(game)
+			_assert_eq(_ids(clean), _ids(offered), "round %d should spell every way out it offers" % round_number)
+			_assert_eq(int(_room(game).get("guaranteed_exit_rules")), offered.size(), "round %d's room should say how many that is" % round_number)
+			_escape_by(game, clean[mini(pick, clean.size() - 1)])
+			_assert_true(_leave(game), "round %d should lead on" % round_number)
+		_assert_eq(ProgressScript.phase_of(game.chapter_one_progress), ProgressScript.PHASE_PASSAGE, "the last round should lead to the passage")
 
 
 ## The room's exit rules the posts' words can spell now and pollution has not voided.
@@ -159,7 +179,7 @@ func _escape_by(game: MemeGameState, rule: Dictionary) -> void:
 
 
 func _room(game: MemeGameState) -> Dictionary:
-	return RoomContentScript.room(ProgressScript.round_of(game.chapter_one_progress))
+	return RoomContentScript.room(ProgressScript.round_of(game.chapter_one_progress), game.room_data_path)
 
 
 func _ids(rules: Array) -> Array:
@@ -173,6 +193,7 @@ func _basement() -> MemeGameState:
 	game.complete_opening_knock()
 	game.open_opening_door()
 	_assert_eq(ProgressScript.round_of(game.chapter_one_progress), 1, "setup should reach round one")
+	game.room_data_path = FULL_BOX_ROOMS
 	return game
 
 

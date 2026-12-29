@@ -41,10 +41,6 @@ static func caption(post: Dictionary, _post_index: int, deps: Dictionary) -> Str
 	return translate.call(text) if translate.is_valid() else text
 
 
-static func poster_texture_path(_post_index: int, deps: Dictionary) -> String:
-	return str(deps.get("poster_sheet_path", ""))
-
-
 static func poster_texture(post_index: int, deps: Dictionary) -> Texture2D:
 	var poster_sheet_path := str(deps.get("poster_sheet_path", ""))
 	var cell_index := posmod(post_index, SOCIAL_POSTER_COUNT)

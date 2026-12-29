@@ -1,7 +1,7 @@
 class_name BasementDecor
 extends RefCounted
 ## What the basement shows that changes from run to run but holds within one, drawn from the run's seed (#114): the
-## vase or the book on the exit table each round, and how round three's chairs lie once its light is back. Pure, so one
+## vase or the book on the exit table each round, and how the chairs lie once an outage's light is back. Pure, so one
 ## seed gives the same room after a save or a walk back.
 ## The chairs of the pile are solid (planner, 2026-11-20), so a pile laid on a described floor leaves the room walkable:
 ## every place the round can need is still reached from the foot of the stairs.
@@ -32,7 +32,7 @@ static func exit_table_prop(seed: int, round_number: int) -> String:
 	return EXIT_TABLE_PROPS[rng.randi_range(0, EXIT_TABLE_PROPS.size() - 1)]
 
 
-## Round three's pile of chairs for the run seeded `seed`: each with its `position` on the floor, its `yaw` and `tilt`
+## The outage's pile of chairs for the run seeded `seed`: each with its `position` on the floor, its `yaw` and `tilt`
 ## in radians (a tipped chair lies on its side), which of the room's chair models it copies (`model`, an index) and
 ## whether it is `solid`.
 ## `floor` describes the room the pile must leave walkable (x, z on the floor): its `area` (Rect2), the `blocks` standing

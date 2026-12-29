@@ -1,0 +1,185 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/movement_hint_panel.gd" id="1_root"]
+[ext_resource type="Texture2D" path="res://assets/ui/input_prompts/keyboard_w_outline.svg" id="2_w"]
+[ext_resource type="Texture2D" path="res://assets/ui/input_prompts/keyboard_s_outline.svg" id="3_s"]
+[ext_resource type="Texture2D" path="res://assets/ui/input_prompts/keyboard_a_outline.svg" id="4_a"]
+[ext_resource type="Texture2D" path="res://assets/ui/input_prompts/keyboard_d_outline.svg" id="5_d"]
+[ext_resource type="Texture2D" path="res://assets/ui/input_prompts/keyboard_shift_outline.svg" id="6_shift"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_backing"]
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 12.0
+bg_color = Color(0.03, 0.035, 0.04, 0.62)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="MovementHintPanel" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_root")
+
+[node name="MovementHintKeys" type="PanelContainer" parent="."]
+modulate = Color(0.8, 0.8, 0.8, 0)
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -232.0
+offset_right = 300.0
+offset_bottom = -136.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_backing")
+
+[node name="Columns" type="HBoxContainer" parent="MovementHintKeys"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="Forward" type="VBoxContainer" parent="MovementHintKeys/Columns"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Icons" type="HBoxContainer" parent="MovementHintKeys/Columns/Forward"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="KeyW" type="TextureRect" parent="MovementHintKeys/Columns/Forward/Icons"]
+texture_filter = 4
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("2_w")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Word" type="Label" parent="MovementHintKeys/Columns/Forward"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "前进"
+horizontal_alignment = 1
+metadata/skip_localization = true
+metadata/on_dark = true
+
+[node name="Back" type="VBoxContainer" parent="MovementHintKeys/Columns"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Icons" type="HBoxContainer" parent="MovementHintKeys/Columns/Back"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="KeyS" type="TextureRect" parent="MovementHintKeys/Columns/Back/Icons"]
+texture_filter = 4
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("3_s")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Word" type="Label" parent="MovementHintKeys/Columns/Back"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "后退"
+horizontal_alignment = 1
+metadata/skip_localization = true
+metadata/on_dark = true
+
+[node name="Sides" type="VBoxContainer" parent="MovementHintKeys/Columns"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Icons" type="HBoxContainer" parent="MovementHintKeys/Columns/Sides"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="KeyA" type="TextureRect" parent="MovementHintKeys/Columns/Sides/Icons"]
+texture_filter = 4
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("4_a")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="KeyD" type="TextureRect" parent="MovementHintKeys/Columns/Sides/Icons"]
+texture_filter = 4
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("5_d")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Word" type="Label" parent="MovementHintKeys/Columns/Sides"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "左右移动"
+horizontal_alignment = 1
+metadata/skip_localization = true
+metadata/on_dark = true
+
+[node name="Sprint" type="VBoxContainer" parent="MovementHintKeys/Columns"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Icons" type="HBoxContainer" parent="MovementHintKeys/Columns/Sprint"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="KeyShift" type="TextureRect" parent="MovementHintKeys/Columns/Sprint/Icons"]
+texture_filter = 4
+custom_minimum_size = Vector2(60, 60)
+layout_mode = 2
+mouse_filter = 2
+texture = ExtResource("6_shift")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Word" type="Label" parent="MovementHintKeys/Columns/Sprint"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "加速"
+horizontal_alignment = 1
+metadata/skip_localization = true
+metadata/on_dark = true

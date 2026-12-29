@@ -14,6 +14,9 @@ const LOST_STREAM_TIMEOUT_MSEC := 900
 const SIDECAR_SCRIPT_PATH := "res://framework/integrations/hand_tracking/hand_tracker.py"
 const SIDECAR_MODEL_PATH := "res://framework/integrations/hand_tracking/models/hand_landmarker.task"
 const SIDECAR_PYTHON_PATH := "res://framework/integrations/hand_tracking/.venv/bin/python"
+const BUNDLED_HELPER_DIR_NAME := "hand_tracking"
+## The bundled Python inside the helper dir: the macOS layout, then the Windows embeddable one.
+const BUNDLED_PYTHON_PATHS := ["python/bin/python3", "python/python.exe"]
 
 var host := DEFAULT_HOST
 var port := DEFAULT_PORT
@@ -122,14 +125,6 @@ func ingest_packet(packet: Dictionary) -> bool:
 	return true
 
 
-func is_enabled() -> bool:
-	return _enabled
-
-
-func is_sidecar_running() -> bool:
-	return _sidecar_pid > 0
-
-
 func get_status() -> HandTrackingStatusScript.Status:
 	return _status
 
@@ -166,20 +161,43 @@ func _sanitize_hand(raw_hand: Dictionary) -> Dictionary:
 	}
 
 
+## Where an exported build carries its own sidecar (the script, the model and a Python with MediaPipe, put there by
+## exports/_build/build_demo.sh): Contents/Resources/hand_tracking in a macOS app, hand_tracking/ beside the
+## executable elsewhere. The pack cannot hold them: Python reads real files.
+static func bundled_helper_dir(executable_path: String) -> String:
+	var executable_dir := executable_path.get_base_dir()
+	if executable_dir.get_file() == "MacOS" and executable_dir.get_base_dir().get_file() == "Contents":
+		return executable_dir.get_base_dir().path_join("Resources").path_join(BUNDLED_HELPER_DIR_NAME)
+	return executable_dir.path_join(BUNDLED_HELPER_DIR_NAME)
+
+
 func _launch_sidecar() -> void:
 	var script_path := ProjectSettings.globalize_path(SIDECAR_SCRIPT_PATH)
 	var model_path := ProjectSettings.globalize_path(SIDECAR_MODEL_PATH)
+	var bundled_python := ""
+	var helper_dir := "" if OS.has_feature("editor") else bundled_helper_dir(OS.get_executable_path())
+	if not helper_dir.is_empty() and DirAccess.dir_exists_absolute(helper_dir):
+		script_path = helper_dir.path_join("hand_tracker.py")
+		model_path = helper_dir.path_join("models/hand_landmarker.task")
+		for relative_path: String in BUNDLED_PYTHON_PATHS:
+			if FileAccess.file_exists(helper_dir.path_join(relative_path)):
+				bundled_python = helper_dir.path_join(relative_path)
+				break
 	if not FileAccess.file_exists(script_path):
 		_set_status(HandTrackingStatusScript.Status.MISSING_HELPER)
 		return
 	if not FileAccess.file_exists(model_path):
 		_set_status(HandTrackingStatusScript.Status.MISSING_MODEL)
 		return
-	var python_path := _resolve_python_path()
+	var python_path := _resolve_python_path() if bundled_python.is_empty() else bundled_python
 	if python_path.is_empty():
 		_set_status(HandTrackingStatusScript.Status.MISSING_MEDIAPIPE)
 		return
-	var arguments := PackedStringArray([
+	var arguments := PackedStringArray()
+	if not bundled_python.is_empty():
+		# The bundled Python ignores PYTHON* variables and user packages and writes no bytecode into the app.
+		arguments.append_array(PackedStringArray(["-I", "-B"]))
+	arguments.append_array(PackedStringArray([
 		script_path,
 		"--model", model_path,
 		"--host", host,
@@ -187,7 +205,7 @@ func _launch_sidecar() -> void:
 		"--camera-source", camera_source,
 		"--camera-index", str(camera_index),
 		"--host-pid", str(OS.get_process_id()),
-	])
+	]))
 	_sidecar_pid = OS.create_process(python_path, arguments, false)
 	if _sidecar_pid <= 0:
 		_sidecar_pid = -1

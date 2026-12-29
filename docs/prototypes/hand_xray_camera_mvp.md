@@ -31,20 +31,20 @@
 ## 本地运行
 
 ```bash
-cd /Users/zhang/Documents/游戏/babel-meme-game
+cd /path/to/babel-meme-game
 bash tools/hand_tracking/setup_macos.sh
-/Users/zhang/Documents/游戏/Godot_4.6.3/Godot.app/Contents/MacOS/Godot --path .
+/path/to/Godot_4.6.3/Godot.app/Contents/MacOS/Godot --path .
 ```
 
 进入流程：启动授权页保留“电脑摄像头（默认）”，只有电脑没有镜头时才选“手机摄像头（备用）” → 选择“允许并打开摄像头”或“暂不使用” → 开始/继续游戏 → 在手机层浏览想要保留的画面 → “放下手机” → 将双手拇指尖与食指尖放进镜头并围出矩形。按 `Tab` 或画面底部按钮可在手机层与现实层之间切换；设置中的“打开电脑摄像头并开启 X-ray”与“连接手机摄像头并开启 X-ray”两个按钮可直接切换来源，“允许访问摄像头”是总开关；主菜单/设置中的退出按钮可退出。X-ray 边框使用轻微呼吸光、稀疏扫描线和沿框微光点，不改变指尖定位几何。
 
-本机枚举结果：`camera index 0 = MacBook Pro 相机`，`camera index 1 = iPhone17,1 连续互通相机`，两者均通过 `1280×720` 单帧读取测试。sidecar 在 macOS 上使用 `system_profiler SPCameraDataType` 的设备型号区分电脑与手机，因此不会因为手机恰好在线就把它误当作默认电脑镜头。
+本机枚举结果：`camera index 0 = MacBook Pro 相机`，`camera index 1 = iPhone17,1 连续互通相机`，两者均通过 `1280×720` 单帧读取测试。sidecar 在 macOS 上使用 `system_profiler SPCameraDataType` 的设备型号区分电脑与手机，因此不会因为手机恰好在线就把它误当作默认电脑镜头。OpenCV 的 AVFoundation 后端按设备 `uniqueID` 字符串排序编号，与 `system_profiler` 的列出顺序不同（连续互通相机的随机 UUID 可能排在内置相机之前，成为 0 号），所以 sidecar 先按 `spcamera_unique-id` 排序再换算索引；上面的 0/1 编号只是当时的结果，不可当作固定值。
 
 测试：
 
 ```bash
-/Users/zhang/Documents/游戏/Godot_4.6.3/Godot.app/Contents/MacOS/Godot --headless --path . --script tests/test_hand_xray.gd
-BABEL_TEST_CAMERA_RUNTIME=1 /Users/zhang/Documents/游戏/Godot_4.6.3/Godot.app/Contents/MacOS/Godot --headless --path . --script tests/test_hand_tracking_runtime.gd
+/path/to/Godot_4.6.3/Godot.app/Contents/MacOS/Godot --headless --path . --script tests/test_hand_xray.gd
+BABEL_TEST_CAMERA_RUNTIME=1 /path/to/Godot_4.6.3/Godot.app/Contents/MacOS/Godot --headless --path . --script tests/test_hand_tracking_runtime.gd
 ```
 
 官方模型文件位于 `tools/hand_tracking/models/hand_landmarker.task`，本次下载文件的 SHA-256 为 `fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1`。

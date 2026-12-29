@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://dmot1ki1mxfoj"
+path="res://.godot/imported/page_spots.glsl-d3cefb9fa4167846740194a405a9cbf2.res"
+
+[deps]
+
+source_file="res://shaders/page_spots.glsl"
+dest_files=["res://.godot/imported/page_spots.glsl-d3cefb9fa4167846740194a405a9cbf2.res"]
+
+[params]
+

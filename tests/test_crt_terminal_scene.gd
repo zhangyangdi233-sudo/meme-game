@@ -46,6 +46,7 @@ func _run() -> void:
 	await _test_a_word_picked_on_either_side_is_one_notebook(game_root)
 	await _test_a_post_from_the_terminal_records_the_round(game_root)
 	await _test_the_terminal_vhs_is_its_own_preference(game_root)
+	await _test_the_wheel_and_trackpad_scroll_the_feed_through_the_glass(game_root)
 	game_root.queue_free()
 	await process_frame
 
@@ -115,18 +116,18 @@ func _test_a_word_picked_on_either_side_is_one_notebook(game_root) -> void:
 	await process_frame
 	var display := Harness.find_node_by_name(game_root, "CrtTerminalDisplay")
 	var line := Harness.find_node_by_name(display, "SocialPickupLineText") as RichTextLabel
-	_assert_true(line != null and line.text.contains("[url=门]"), "the terminal's post should offer 门")
+	_assert_true(line != null and line.text.contains("[url=出]"), "the terminal's post should offer 出")
 	if line != null:
-		line.meta_clicked.emit("门")
+		line.meta_clicked.emit("出")
 	await process_frame
-	_assert_true(game_root.game.is_social_char_collected("门", "zh"), "a pickup on the terminal should collect the word")
-	GameEventBus.raise(UiIntentsScript.SOCIAL_PICKUP_UNIT_CLICKED, {UiIntentsScript.KEY_META: "楼", UiIntentsScript.KEY_POST_ID: "floor_13"})
+	_assert_true(game_root.game.is_social_char_collected("出", "zh"), "a pickup on the terminal should collect the word")
+	GameEventBus.raise(UiIntentsScript.SOCIAL_PICKUP_UNIT_CLICKED, {UiIntentsScript.KEY_META: "口", UiIntentsScript.KEY_POST_ID: "station_lit"})
 	await process_frame
 	(Harness.find_node_by_name(display, "TerminalAppNotebook") as Button).pressed.emit()
 	await process_frame
 	await process_frame
 	var terminal_canvas := Harness.find_node_by_name(display, "NotebookWordCanvas") as WordPhysicsCanvas
-	_assert_true(terminal_canvas != null and terminal_canvas.has_tile("楼"), "a word picked off the terminal should show on the terminal's notebook")
+	_assert_true(terminal_canvas != null and terminal_canvas.has_tile("口"), "a word picked off the terminal should show on the terminal's notebook")
 	_push_key(game_root, KEY_TAB)
 	await process_frame
 	game_root.set_view_state("phone_down")
@@ -138,7 +139,7 @@ func _test_a_word_picked_on_either_side_is_one_notebook(game_root) -> void:
 	for canvas in game_root.find_children("NotebookWordCanvas", "WordPhysicsCanvas", true, false):
 		if not display.is_ancestor_of(canvas):
 			phone_canvas = canvas
-	_assert_true(phone_canvas != null and phone_canvas.has_tile("门"), "a word picked on the terminal should show in the phone's notebook")
+	_assert_true(phone_canvas != null and phone_canvas.has_tile("出"), "a word picked on the terminal should show in the phone's notebook")
 	game_root.set_view_state("npc_up")
 	await process_frame
 
@@ -147,7 +148,7 @@ func _test_a_post_from_the_terminal_records_the_round(game_root) -> void:
 	await _enter_terminal(game_root)
 	var display := Harness.find_node_by_name(game_root, "CrtTerminalDisplay")
 	# Round one's lesson (planner, 2026-11-16: the old tutorial) lets only its own sentence be posted from the notebook.
-	var lesson := ["门", "是", "出", "口"]
+	var lesson := ["钟", "是", "出", "口"]
 	for unit: String in lesson:
 		for post_id in PickupCharPoolScript.get_post_ids():
 			if PickupCharPoolScript.is_unit_seeded_in_post(str(post_id), unit, "zh"):
@@ -192,6 +193,65 @@ func _test_the_terminal_vhs_is_its_own_preference(game_root) -> void:
 	_assert_true(glass.get_shader_parameter("vhs_enabled") == true, "turning the terminal VHS back on should reach the glass")
 	_push_key(game_root, KEY_TAB)
 	await process_frame
+
+
+## Past round one's lesson the feed on the glass scrolls under the wheel and under a trackpad's two-finger scroll, which
+## macOS sends as a pan: both go through the main viewport, as real input does.
+func _test_the_wheel_and_trackpad_scroll_the_feed_through_the_glass(game_root) -> void:
+	game_root._jump_to_basement_round(2)
+	await process_frame
+	await process_frame
+	await _enter_terminal(game_root)
+	_settle_camera(game_root)
+	var display := Harness.find_node_by_name(game_root, "CrtTerminalDisplay")
+	(Harness.find_node_by_name(display, "TerminalAppSocial") as Button).pressed.emit()
+	for frame in 4:
+		await process_frame
+	var feed := Harness.find_node_by_name(display, "SocialFeedScroll") as ScrollContainer
+	_assert_true(feed != null and feed.is_visible_in_tree(), "the terminal should show its feed")
+	if feed == null:
+		return
+	_assert_true(feed.get_v_scroll_bar().max_value > feed.get_v_scroll_bar().page, "the feed should be longer than the glass")
+	var at := _glass_point_inside(game_root, feed)
+	_assert_true(at.is_finite(), "some point on the glass should land on the feed")
+	if not at.is_finite():
+		return
+	feed.scroll_vertical = 0
+	for pressed in [true, false]:
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed = pressed
+		wheel.factor = 1.0
+		wheel.position = at
+		wheel.global_position = at
+		game_root.get_viewport().push_input(wheel, true)
+		await process_frame
+	_assert_true(feed.scroll_vertical > 0, "the wheel on the glass should scroll the terminal's feed")
+	feed.scroll_vertical = 0
+	var pan := InputEventPanGesture.new()
+	pan.position = at
+	pan.delta = Vector2(0.0, 2.0)
+	game_root.get_viewport().push_input(pan, true)
+	await process_frame
+	_assert_true(feed.scroll_vertical > 0, "a trackpad's two-finger scroll on the glass should scroll the terminal's feed")
+	_push_key(game_root, KEY_TAB)
+	await process_frame
+
+
+## A point of the main view whose ray lands on the CRT's glass inside `target` (a control on the terminal's display).
+func _glass_point_inside(game_root, target: Control) -> Vector2:
+	var adapter = game_root._reality_scene_adapter
+	var camera: Camera3D = game_root._camera
+	var display_size := Vector2(game_root._crt_terminal_panel.DISPLAY_SIZE)
+	var rect := target.get_global_rect()
+	var size := Vector2(game_root.get_viewport().get_visible_rect().size)
+	for y in range(0, int(size.y), 10):
+		for x in range(0, int(size.x), 10):
+			var point := Vector2(x, y)
+			var uv: Vector2 = adapter.terminal_screen_uv(camera.project_ray_origin(point), camera.project_ray_normal(point))
+			if uv != CrtScreen.MISS and rect.grow(-20.0).has_point(uv * display_size):
+				return point
+	return Vector2.INF
 
 
 func _enter_terminal(game_root) -> void:

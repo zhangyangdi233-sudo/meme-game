@@ -31,10 +31,13 @@ func _run() -> void:
 	test_the_portal_leaves_a_round_for_a_passage_back_into_the_next()
 	test_the_exit_opens_only_after_a_delivery_with_this_rounds_post()
 	test_leaving_through_the_exit_starts_the_next_round()
-	test_the_fifth_exit_leads_to_the_white_door_passage()
+	test_the_last_exit_leads_to_the_white_door_passage()
 	test_crossing_the_passage_reaches_the_next_level()
 	test_the_level_order_table_decides_the_next_level()
 	test_the_passage_and_the_demo_end_survive_a_save()
+	test_the_full_version_goes_on_to_floor_two()
+	test_a_save_goes_on_in_the_other_version()
+	test_the_state_plays_the_levels_it_is_told()
 	test_a_saved_delivery_is_kept_only_in_the_basement()
 	test_the_debug_jump_lands_on_a_fresh_round()
 	test_a_rounds_one_shot_events_are_recorded_once()
@@ -167,13 +170,13 @@ func test_the_state_advances_and_refuses_through_the_rules() -> void:
 
 func test_a_save_keeps_the_line_and_the_knock() -> void:
 	var game := Harness.new_state()
-	for step in ProgressScript.KNOCK_LINE_INDEX + 1:
+	for step in ProgressScript.KNOCK_LINE_INDEX:
 		game.advance_opening_narration()
 	game.complete_opening_knock()
 	var saved: Dictionary = game.to_save_data()
 	var restored := StateScript.new()
 	_assert_true(restored.load_save_data(saved), "a save in the opening should load")
-	_assert_eq(int(restored.chapter_one_progress.get("line_index")), ProgressScript.KNOCK_LINE_INDEX + 1, "loading should come back on the same line")
+	_assert_eq(int(restored.chapter_one_progress.get("line_index")), ProgressScript.KNOCK_LINE_INDEX, "loading should come back on the same line")
 	_assert_true(bool(restored.chapter_one_progress.get("knock_complete")), "loading should remember the knock was heard")
 	_assert_true(not ProgressScript.knock_due(restored.chapter_one_progress), "a heard knock should not be due after loading")
 
@@ -228,11 +231,11 @@ func test_leaving_through_the_exit_starts_the_next_round() -> void:
 	_assert_eq(ProgressScript.exits(next), [], "the next round should start with no exit object")
 
 
-func test_the_fifth_exit_leads_to_the_white_door_passage() -> void:
+func test_the_last_exit_leads_to_the_white_door_passage() -> void:
 	var progress := ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT)
-	_assert_eq(ProgressScript.leave_round(progress, "door"), progress, "the fifth round's shut exit should hold")
+	_assert_eq(ProgressScript.leave_round(progress, "door"), progress, "the last round's shut exit should hold")
 	var passage := ProgressScript.leave_round(ProgressScript.deliver(progress, ["clock"]), "clock")
-	_assert_eq(passage.get("phase"), ProgressScript.PHASE_PASSAGE, "the fifth exit should lead to the white door passage, not the crossroads")
+	_assert_eq(passage.get("phase"), ProgressScript.PHASE_PASSAGE, "the last exit should lead to the white door passage, not the crossroads")
 	_assert_eq(passage.get("passage_to"), ProgressScript.PHASE_DEMO_END, "the passage should lead where the level order says")
 	_assert_eq(ProgressScript.round_of(passage), 0, "the passage has no basement round")
 	_assert_true(not ProgressScript.is_reading_narration(passage), "the passage should have no narration")
@@ -259,9 +262,9 @@ func test_the_level_order_table_decides_the_next_level() -> void:
 	_assert_eq(ProgressScript.next_level(ProgressScript.PHASE_TOWER), "", "a level off the table has no next level")
 	var longer := [ProgressScript.PHASE_BASEMENT, "floor_two", ProgressScript.PHASE_DEMO_END]
 	_assert_eq(ProgressScript.next_level(ProgressScript.PHASE_BASEMENT, longer), "floor_two", "a level added to the table should come next")
-	var fifth := ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT), ["door"])
-	_assert_eq(ProgressScript.leave_round(fifth, "door", longer).get("passage_to"), "floor_two", "the fifth exit should follow the table, not a fixed level")
-	_assert_eq(ProgressScript.leave_round(fifth, "door", [ProgressScript.PHASE_BASEMENT]), fifth, "without a next level the exit should hold")
+	var final := ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT), ["door"])
+	_assert_eq(ProgressScript.leave_round(final, "door", longer).get("passage_to"), "floor_two", "the last exit should follow the table, not a fixed level")
+	_assert_eq(ProgressScript.leave_round(final, "door", [ProgressScript.PHASE_BASEMENT]), final, "without a next level the exit should hold")
 
 
 func test_the_portal_leaves_a_round_for_a_passage_back_into_the_next() -> void:
@@ -277,12 +280,12 @@ func test_the_portal_leaves_a_round_for_a_passage_back_into_the_next() -> void:
 	_assert_eq(ProgressScript.round_of(third), 3, "the white door should open on the round after the one left")
 	_assert_eq(third.get("passage_round"), 0, "the round reached should keep nothing of the passage")
 	_assert_eq(ProgressScript.exits(third), [], "the round reached should start with no exit")
-	var fifth := ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT)
-	var last := ProgressScript.leave_round_by_portal(fifth)
-	_assert_eq(last.get("passage_to"), ProgressScript.PHASE_DEMO_END, "the fifth round's portal should lead where its own passage does")
-	_assert_eq(ProgressScript.passage_round(last), 0, "the fifth round's passage leads to no further round")
-	_assert_eq(ProgressScript.cross_passage(last).get("phase"), ProgressScript.PHASE_DEMO_END, "the fifth round's portal should end the demo")
-	_assert_eq(ProgressScript.leave_round_by_portal(fifth, [ProgressScript.PHASE_BASEMENT]), fifth, "without a next level the fifth round's portal should hold")
+	var final := ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT)
+	var last := ProgressScript.leave_round_by_portal(final)
+	_assert_eq(last.get("passage_to"), ProgressScript.PHASE_DEMO_END, "the last round's portal should lead where its own passage does")
+	_assert_eq(ProgressScript.passage_round(last), 0, "the last round's passage leads to no further round")
+	_assert_eq(ProgressScript.cross_passage(last).get("phase"), ProgressScript.PHASE_DEMO_END, "the last round's portal should end the demo")
+	_assert_eq(ProgressScript.leave_round_by_portal(final, [ProgressScript.PHASE_BASEMENT]), final, "without a next level the last round's portal should hold")
 	_assert_eq(ProgressScript.leave_round_by_portal(ProgressScript.initial()), ProgressScript.initial(), "there is no portal out of the opening")
 	_assert_eq(ProgressScript.leave_round_by_portal(through), through, "there is no portal out of the passage")
 	var claimed := ProgressScript.normalize(_with(through, "passage_round", 9))
@@ -297,6 +300,8 @@ func test_the_passage_and_the_demo_end_survive_a_save() -> void:
 	_assert_eq(ProgressScript.normalize(ended), ended, "a save at the demo's end should come back there")
 	var broken := ProgressScript.normalize(_with(passage, "passage_to", "moon"))
 	_assert_eq(broken.get("passage_to"), ProgressScript.PHASE_DEMO_END, "a broken destination should fall back to the level order")
+	for other: Variant in [42, 4.5, true, null, {"to": "floor_two"}, ["floor_two"]]:
+		_assert_eq(ProgressScript.normalize(_with(passage, "passage_to", other)), passage, "and so should one that is no name: %s" % str(other))
 	var backward := ProgressScript.normalize(_with(passage, "passage_to", ProgressScript.PHASE_BASEMENT))
 	_assert_eq(backward.get("passage_to"), ProgressScript.PHASE_DEMO_END, "a passage should not lead back to a level already played")
 	var claimed := ProgressScript.normalize({"phase": ProgressScript.PHASE_DEMO_END, "line_index": 4})
@@ -305,18 +310,79 @@ func test_the_passage_and_the_demo_end_survive_a_save() -> void:
 	_assert_eq(claimed_passage.get("phase"), ProgressScript.PHASE_OPENING, "a passage without the door should go back to the opening")
 
 
-func _passage() -> Dictionary:
-	var fifth := ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT)
-	return ProgressScript.leave_round(ProgressScript.deliver(fifth, ["door"]), "door")
+## The full version (planner, 2026-12-26): the dream's elevator goes on to floor two, and no title ends the run there.
+func test_the_full_version_goes_on_to_floor_two() -> void:
+	_assert_eq(ProgressScript.FULL_LEVEL_ORDER, [ProgressScript.PHASE_OPENING, ProgressScript.PHASE_BASEMENT, ProgressScript.PHASE_FLOOR_TWO], "the full version's levels go on to floor two, with no demo end")
+	_assert_eq(ProgressScript.next_level(ProgressScript.PHASE_FLOOR_TWO, ProgressScript.FULL_LEVEL_ORDER), "", "nothing follows floor two yet")
+	var last_round := ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT), ["door"])
+	for passage: Dictionary in [_passage(ProgressScript.FULL_LEVEL_ORDER), ProgressScript.leave_round_by_portal(last_round, ProgressScript.FULL_LEVEL_ORDER)]:
+		_assert_eq(passage.get("passage_to"), ProgressScript.PHASE_FLOOR_TWO, "the last round should lead to floor two")
+		_assert_true(ProgressScript.leads_past_basement(passage) and ProgressScript.leads_to_floor_two(passage), "through the dream")
+		_assert_eq(ProgressScript.normalize(passage), passage, "a save in that dream should come back in it")
+		var there := ProgressScript.cross_passage(passage)
+		_assert_eq(ProgressScript.phase_of(there), ProgressScript.PHASE_FLOOR_TWO, "its elevator should go to floor two")
+		_assert_eq(ProgressScript.normalize(there), there, "a save on floor two should come back there")
+		_assert_true(not ProgressScript.demo_ended(there) and ProgressScript.round_of(there) == 0, "where no demo ends and no round is played")
+		_assert_true(ProgressScript.past_basement(there) and ProgressScript.phone_earned(there), "and the phone stays earned")
+		_assert_true(not ProgressScript.has_arrived(there), "whoever is on the way there has not arrived")
+		var arrived := ProgressScript.arrive(there)
+		_assert_true(ProgressScript.has_arrived(arrived) and ProgressScript.normalize(arrived) == arrived, "whoever has is known by the save: %s" % str(arrived))
+		_assert_true(not ProgressScript.has_arrived(ProgressScript.jump_to_round(arrived, 1)) and not ProgressScript.has_arrived(ProgressScript.arrive(passage)), "but nowhere else")
+	var demo := _passage()
+	_assert_true(ProgressScript.leads_past_basement(demo) and not ProgressScript.leads_to_floor_two(demo), "the demo's dream should not lead there")
+	var back := ProgressScript.leave_round_by_portal(ProgressScript.jump_to_round(ProgressScript.initial(), 2), ProgressScript.FULL_LEVEL_ORDER)
+	_assert_true(not ProgressScript.leads_past_basement(back) and ProgressScript.passage_round(back) == 3, "nor should a passage back into the basement")
+	_assert_eq(ProgressScript.phase_of(ProgressScript.normalize({"phase": ProgressScript.PHASE_FLOOR_TWO, "line_index": 4})), ProgressScript.PHASE_OPENING, "floor two without the door should go back to the opening")
+
+
+## The demo and the full version share one save.
+func test_a_save_goes_on_in_the_other_version() -> void:
+	var demo := ProgressScript.LEVEL_ORDER
+	var full := ProgressScript.FULL_LEVEL_ORDER
+	_assert_eq(ProgressScript.in_order(_passage(demo), full), _passage(full), "the demo's dream should lead on in the full version")
+	_assert_eq(ProgressScript.in_order(_passage(full), demo), _passage(demo), "the full version's dream should end the demo")
+	var ended := ProgressScript.cross_passage(_passage(demo))
+	var there := ProgressScript.cross_passage(_passage(full))
+	_assert_eq(ProgressScript.in_order(ended, full), there, "whoever has ended the demo should stand on floor two in the full version")
+	_assert_eq(ProgressScript.in_order(there, demo), ended, "whoever stands on floor two should have ended the demo")
+	var round_two := ProgressScript.jump_to_round(ProgressScript.initial(), 2)
+	for same: Dictionary in [ProgressScript.initial(), _ready_door(), round_two, ProgressScript.leave_round_by_portal(round_two), ProgressScript.tower(), ended, _passage(demo)]:
+		_assert_eq(ProgressScript.in_order(same, demo), same, "the demo should leave its own run as it is: %s" % ProgressScript.phase_of(same))
+	for same: Dictionary in [ProgressScript.initial(), _ready_door(), round_two, ProgressScript.leave_round_by_portal(round_two), ProgressScript.tower(), there, _passage(full)]:
+		_assert_eq(ProgressScript.in_order(same, full), same, "so should the full version: %s" % ProgressScript.phase_of(same))
+
+
+func test_the_state_plays_the_levels_it_is_told() -> void:
+	var state = StateScript.new()
+	state.new_run()
+	state.play_levels(ProgressScript.FULL_LEVEL_ORDER)
+	_assert_eq(ProgressScript.phase_of(state.chapter_one_progress), ProgressScript.PHASE_OPENING, "a new run should begin at the beginning in either version")
+	state.jump_to_basement_round(ProgressScript.BASEMENT_ROUND_COUNT)
+	state._step_chapter_one(ProgressScript.deliver(state.chapter_one_progress, ["door"]))
+	_assert_true(state.leave_basement_round("door"), "setup should leave the last round")
+	_assert_true(ProgressScript.leads_to_floor_two(state.chapter_one_progress), "the last round should lead towards floor two")
+	_assert_true(state.cross_passage(), "the dream should be left")
+	_assert_eq(ProgressScript.phase_of(state.chapter_one_progress), ProgressScript.PHASE_FLOOR_TWO, "on floor two")
+	var in_the_demo = StateScript.new()
+	_assert_true(in_the_demo.load_save_data(state.to_save_data().duplicate(true)), "the save should load")
+	_assert_eq(ProgressScript.phase_of(in_the_demo.chapter_one_progress), ProgressScript.PHASE_FLOOR_TWO, "a save on floor two should come back there")
+	_assert_true(in_the_demo.phone_owned, "with the phone")
+	in_the_demo.play_levels(ProgressScript.LEVEL_ORDER)
+	_assert_true(ProgressScript.demo_ended(in_the_demo.chapter_one_progress), "and have ended the demo, where the demo is played")
+
+
+func _passage(order: Array = ProgressScript.LEVEL_ORDER) -> Dictionary:
+	var final := ProgressScript.jump_to_round(ProgressScript.initial(), ProgressScript.BASEMENT_ROUND_COUNT)
+	return ProgressScript.leave_round(ProgressScript.deliver(final, ["door"]), "door", order)
 
 
 func test_a_saved_delivery_is_kept_only_in_the_basement() -> void:
-	var delivered := ProgressScript.deliver(_with(ProgressScript.open_door(_ready_door()), "round", 3), ["tv", "light"])
+	var delivered := ProgressScript.deliver(_with(ProgressScript.open_door(_ready_door()), "round", 2), ["tv", "light"])
 	var restored := ProgressScript.normalize(delivered.duplicate(true))
-	_assert_eq(ProgressScript.round_of(restored), 3, "a saved round should come back")
+	_assert_eq(ProgressScript.round_of(restored), 2, "a saved round should come back")
 	_assert_true(ProgressScript.exit_open(restored), "a saved delivery should keep the exit open")
 	_assert_eq(ProgressScript.exits(restored), ["tv", "light"], "a saved delivery should keep its exit objects")
-	_assert_eq(ProgressScript.leave_round(restored, "light").get("round"), 4, "a loaded exit object should still lead on")
+	_assert_eq(ProgressScript.leave_round(restored, "light").get("round"), 3, "a loaded exit object should still lead on")
 	var unearned := ProgressScript.normalize(_with(_ready_door(), "delivered", true))
 	_assert_true(not bool(unearned.get("delivered")), "a delivery claimed in the opening should be dropped")
 	var text := ProgressScript.normalize(_with(ProgressScript.open_door(_ready_door()), "delivered", "yes"))
@@ -332,13 +398,13 @@ func test_a_saved_delivery_is_kept_only_in_the_basement() -> void:
 
 
 func test_the_debug_jump_lands_on_a_fresh_round() -> void:
-	var jumped := ProgressScript.jump_to_round(ProgressScript.initial(), 4)
+	var jumped := ProgressScript.jump_to_round(ProgressScript.initial(), 3)
 	_assert_eq(jumped.get("phase"), ProgressScript.PHASE_BASEMENT, "a jump should land in the basement")
-	_assert_eq(ProgressScript.round_of(jumped), 4, "a jump should land on the asked round")
+	_assert_eq(ProgressScript.round_of(jumped), 3, "a jump should land on the asked round")
 	_assert_true(not ProgressScript.exit_open(jumped), "a jumped round's exit should be shut")
 	_assert_eq(ProgressScript.normalize(jumped), jumped, "a jumped round should survive a save")
 	var delivered := ProgressScript.deliver(jumped, ["door"])
-	_assert_true(not ProgressScript.exit_open(ProgressScript.jump_to_round(delivered, 4)), "jumping to the same round should start it fresh")
+	_assert_true(not ProgressScript.exit_open(ProgressScript.jump_to_round(delivered, 3)), "jumping to the same round should start it fresh")
 	_assert_eq(ProgressScript.jump_to_round(jumped, 0), jumped, "a jump before round one should be refused")
 	_assert_eq(ProgressScript.jump_to_round(jumped, ProgressScript.BASEMENT_ROUND_COUNT + 1), jumped, "a jump past the last round should be refused")
 
@@ -360,7 +426,7 @@ func test_a_rounds_one_shot_events_are_recorded_once() -> void:
 
 
 func test_a_rounds_events_survive_a_save_and_start_over_next_round() -> void:
-	var started := ProgressScript.end_events(ProgressScript.start_event(ProgressScript.start_event(ProgressScript.jump_to_round(ProgressScript.initial(), 3), "blackout"), "other"), ["blackout"])
+	var started := ProgressScript.end_events(ProgressScript.start_event(ProgressScript.start_event(ProgressScript.jump_to_round(ProgressScript.initial(), 2), "blackout"), "other"), ["blackout"])
 	var saved := ProgressScript.normalize(started)
 	_assert_eq(ProgressScript.started_events(saved), ["blackout", "other"], "a save should keep the started events")
 	_assert_eq(ProgressScript.ended_events(saved), ["blackout"], "a save should keep the ended events")
@@ -372,7 +438,7 @@ func test_a_rounds_events_survive_a_save_and_start_over_next_round() -> void:
 	var next := ProgressScript.leave_round(ProgressScript.deliver(started, ["door"]), "door")
 	_assert_eq(ProgressScript.started_events(next), [], "the next round should start with no events")
 	_assert_eq(ProgressScript.ended_events(next), [], "the next round should start with nothing ended")
-	_assert_eq(ProgressScript.started_events(ProgressScript.jump_to_round(started, 3)), [], "a jump should start the round's events over")
+	_assert_eq(ProgressScript.started_events(ProgressScript.jump_to_round(started, 2)), [], "a jump should start the round's events over")
 
 
 ## The one behind the door knocks until the player first talks to them (#129); each round is its own, and a save keeps it.

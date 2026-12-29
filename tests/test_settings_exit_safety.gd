@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
+const TEST_PREFERENCES_PATH := "user://test_settings_exit_safety_preferences.cfg"
 
 var _failures: Array[String] = []
 
@@ -73,8 +74,21 @@ func _run_async() -> void:
 			volume_slider.value = 37.0
 			_assert_true(is_equal_approx(volume_slider.value, 37.0), "the volume slider should still accept values at maximum pollution")
 
-		game_root.queue_free()
+		# Back on the title the camera's session went with the world, and quitting there saves the preferences all the same.
+		game_root._locale.preferences_path = TEST_PREFERENCES_PATH
+		game_root._camera_session_decided = true
+		game_root.show_main_menu()
 		await process_frame
+		_assert_true(not is_instance_valid(game_root._camera_session), "setup should leave the title without a camera session")
+		_assert_true(game_root._locale.save_preferences(true, true, "phone"), "setup should save a camera choice")
+		game_root._vhs_enabled = false
+		# The game really quits here: the tree ends with this frame, so nothing below may wait for another.
+		game_root._confirm_quit_game()
+		_assert_true(not bool(game_root._locale.load_preferences(true)["vhs_enabled"]), "quitting from the title should save the preferences")
+		var camera: Dictionary = game_root._locale.saved_camera()
+		_assert_true(camera["enabled"] and camera["source"] == "phone", "and leave the camera's as they were: %s" % str(camera))
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PREFERENCES_PATH))
+		game_root.queue_free()
 
 	if _failures.is_empty():
 		print("settings exit safety tests passed")

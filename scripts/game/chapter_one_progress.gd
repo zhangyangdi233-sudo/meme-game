@@ -2,9 +2,10 @@ class_name ChapterOneProgress
 extends RefCounted
 ## Chapter one's progress rules on one progress dictionary: the opening narration is read one line at a time, the
 ## knock sounds on its line, and the door opens into the basement only once the narration is read and the knock heard.
-## The basement is played in five rounds: a round is delivered when one of its room's escapes holds
+## The basement is played in three rounds (five before the planner's 2026-12-16 cut, four before that of 2026-12-17): a round is delivered when one of its room's escapes holds
 ## (`RoomRules.open_exits`), which makes an object of the room its exit (`exits`); leaving by one starts the next round,
-## and the fifth round's exit leads to the white door passage. Walking into its light reaches the next level of `LEVEL_ORDER`.
+## and the last round's exit leads to the last passage, the dream. Crossing it reaches the next level: the demo's end
+## (`LEVEL_ORDER`), or in the full version floor two (`FULL_LEVEL_ORDER`).
 ## A round also records which of its room's one-shot events have started (`events`) and which of them the light switch
 ## ended (`ended`), so neither a save nor walking back replays one (#114); the next round starts with none.
 ## It records too whether the player has talked to the round's NPC behind the door (`talked`), who knocks until then (#129).
@@ -17,23 +18,28 @@ const PHASE_BASEMENT := "basement"
 const PHASE_PASSAGE := "passage"
 ## The demo's last level: its end screen.
 const PHASE_DEMO_END := "demo_end"
+## Where the dream's elevator goes in the full version.
+const PHASE_FLOOR_TWO := "floor_two"
 ## A run that skipped chapter one, or a save made before chapter one existed: the tower street.
 const PHASE_TOWER := "tower"
-const PHASES := [PHASE_OPENING, PHASE_BASEMENT, PHASE_PASSAGE, PHASE_DEMO_END, PHASE_TOWER]
-## The order the levels are played in, the only place that says which level follows which. A new level also brings its
-## own phase and stage; the white door passage leads to it from here.
+const PHASES := [PHASE_OPENING, PHASE_BASEMENT, PHASE_PASSAGE, PHASE_DEMO_END, PHASE_FLOOR_TWO, PHASE_TOWER]
+## The order the levels are played in, the only place that says which level follows which: the demo's, and the full
+## version's. A new level also brings its own phase and stage; the passage leads to it from here.
 const LEVEL_ORDER := [PHASE_OPENING, PHASE_BASEMENT, PHASE_DEMO_END]
-## Spoken lines in the opening narration (the catalog's `opening` list).
-const OPENING_LINE_COUNT := 29
-## The line shown when the knock sounds: the one right after the manuscript's knock stage direction.
-const KNOCK_LINE_INDEX := 26
-const BASEMENT_ROUND_COUNT := 5
+const FULL_LEVEL_ORDER := [PHASE_OPENING, PHASE_BASEMENT, PHASE_FLOOR_TWO]
+## Spoken lines in the opening narration (the catalog's `opening` list): the planner cut the manuscript's 29 to five
+## clicks on 2026-12-17, so a slow player still reaches the dream.
+const OPENING_LINE_COUNT := 5
+## The line shown when the knock sounds: the last one, which says the subconscious is ready.
+const KNOCK_LINE_INDEX := 4
+const BASEMENT_ROUND_COUNT := 3
 ## A basement round's NPC, and the one-route conversation it holds (no choices, no button).
 const BASEMENT_NPC_ACTOR_TYPE := "basement_npc"
 const LINEAR_CONVERSATION_MODE := "linear"
 
 ## A new run's progress. `PropertyKeys` uses it as the model's initial value. `passage_round` is the basement round a
-## passage leads back into when it was entered through the portal (zero: the passage leads on to `passage_to`).
+## passage leads back into when it was entered through the portal (zero: the passage leads on to `passage_to`). `arrived`: the ride to floor two was taken to
+## its end, so that whoever comes back to the run need not take all of it again.
 const INITIAL := {
 	"phase": PHASE_OPENING,
 	"line_index": 0,
@@ -47,10 +53,13 @@ const INITIAL := {
 	"talked": false,
 	"passage_to": "",
 	"passage_round": 0,
+	"arrived": false,
 }
 ## The things of a basement room a rule can make the way out (#144); `RoomContent` checks the room data against it and
 ## the chapter stage answers F at every place of each.
 const EXIT_OBJECTS := ["door", "stairs", "tv", "table", "chair", "clock", "light"]
+## The way out words made of anything else (`BasementWords`): the stage knows where it is.
+const WORD_EXIT := "words"
 ## The exit door behind the NPC: what the NPC's help opens, and all a delivery saved before exit objects opened.
 const DOOR_EXIT := "door"
 
@@ -97,14 +106,26 @@ static func normalize(raw: Variant) -> Dictionary:
 	elif phase == PHASE_PASSAGE:
 		# A passage entered through the portal leads back into the basement, at the round after the one left.
 		var back_to := _integer_or(source.get("passage_round", 0), 0)
-		if source.get("passage_to", "") == PHASE_BASEMENT and back_to >= 2 and back_to <= BASEMENT_ROUND_COUNT:
+		var passage_to: Variant = source.get("passage_to", "")
+		if passage_to is String and passage_to == PHASE_BASEMENT and back_to >= 2 and back_to <= BASEMENT_ROUND_COUNT:
 			progress["passage_to"] = PHASE_BASEMENT
 			progress["passage_round"] = back_to
 			return progress
-		var passage_to: Variant = source.get("passage_to", "")
-		var ahead := LEVEL_ORDER.find(passage_to) > LEVEL_ORDER.find(PHASE_BASEMENT)
-		progress["passage_to"] = passage_to if ahead else next_level(PHASE_BASEMENT)
+		progress["passage_to"] = passage_to if _follows_basement(passage_to) else next_level(PHASE_BASEMENT)
+	elif phase == PHASE_FLOOR_TWO:
+		progress["arrived"] = _is_true(source.get("arrived", false))
 	return progress
+
+
+## The same run in the version of the game that plays its levels in `order`. The demo and the full version share one save:
+## whoever has left the basement for good finds behind the dream what this version has there.
+static func in_order(progress: Dictionary, order: Array) -> Dictionary:
+	var next := progress.duplicate(true)
+	if leads_past_basement(progress):
+		next["passage_to"] = next_level(PHASE_BASEMENT, order)
+	elif _follows_basement(phase_of(progress)) and phase_of(progress) not in order:
+		next["phase"] = next_level(PHASE_BASEMENT, order)
+	return next
 
 
 static func phase_of(progress: Dictionary) -> String:
@@ -124,9 +145,32 @@ static func demo_ended(progress: Dictionary) -> bool:
 	return phase_of(progress) == PHASE_DEMO_END
 
 
+## The passage being walked is the last one: the dream after the last round, whose elevator ends the demo or goes on to
+## floor two.
+static func leads_past_basement(progress: Dictionary) -> bool:
+	return phase_of(progress) == PHASE_PASSAGE and _follows_basement(progress.get("passage_to", ""))
+
+
+## The dream's elevator goes on to floor two.
+static func leads_to_floor_two(progress: Dictionary) -> bool:
+	return phase_of(progress) == PHASE_PASSAGE and progress.get("passage_to", "") == PHASE_FLOOR_TWO
+
+
+## The player has stood on floor two: the ride there was not broken off.
+static func has_arrived(progress: Dictionary) -> bool:
+	return phase_of(progress) == PHASE_FLOOR_TWO and bool(progress.get("arrived", false))
+
+
+## The player steps out of the elevator on floor two.
+static func arrive(progress: Dictionary) -> Dictionary:
+	var next := progress.duplicate(true)
+	next["arrived"] = phase_of(progress) == PHASE_FLOOR_TWO
+	return next
+
+
 ## The run has left the basement behind, so nothing it earned there can be missing.
 static func past_basement(progress: Dictionary) -> bool:
-	return phase_of(progress) in [PHASE_PASSAGE, PHASE_DEMO_END, PHASE_TOWER]
+	return phase_of(progress) not in [PHASE_OPENING, PHASE_BASEMENT]
 
 
 ## The basement round being played, or zero outside the basement (the opening and the tower).
@@ -202,6 +246,19 @@ static func deliver(progress: Dictionary, objects: Array) -> Dictionary:
 	return next
 
 
+## The exits of the round are exactly these now: what words made a way out they can take back again.
+static func set_exits(progress: Dictionary, objects: Array) -> Dictionary:
+	if phase_of(progress) != PHASE_BASEMENT:
+		return progress
+	var open := _exit_names(objects)
+	if open == exits(progress):
+		return progress
+	var next := progress.duplicate(true)
+	next["exits"] = open
+	next["delivered"] = not open.is_empty()
+	return next
+
+
 ## The room objects this round has made its exits, in the order they opened; empty outside the basement.
 static func exits(progress: Dictionary) -> Array:
 	if phase_of(progress) != PHASE_BASEMENT:
@@ -270,8 +327,8 @@ static func talked_to_npc(progress: Dictionary) -> bool:
 	return phase_of(progress) == PHASE_BASEMENT and _is_true(progress.get("talked", false))
 
 
-## The player left by `exit_object`, one of this round's exits: the next round begins, or after the fifth the white
-## door passage to the level `order` puts after the basement. Any other object, or no next level, holds.
+## The player left by `exit_object`, one of this round's exits: the next round begins, or after the last the
+## passage to the level `order` puts after the basement. Any other object, or no next level, holds.
 static func leave_round(progress: Dictionary, exit_object: String, order: Array = LEVEL_ORDER) -> Dictionary:
 	if exit_object not in exits(progress):
 		return progress
@@ -294,7 +351,7 @@ static func leave_round(progress: Dictionary, exit_object: String, order: Array 
 
 
 ## The player walked into the portal they fixed in the room: the round is left for the white door's passage without an
-## exit of its own (planner's design, 2026-10-31). The passage leads to the next round; after the fifth, to the level
+## exit of its own (planner's design, 2026-10-31). The passage leads to the next round; after the last, to the level
 ## `order` puts after the basement, as its own passage does. Outside the basement, or with no next level, it holds.
 static func leave_round_by_portal(progress: Dictionary, order: Array = LEVEL_ORDER) -> Dictionary:
 	if phase_of(progress) != PHASE_BASEMENT:
@@ -359,6 +416,18 @@ static func jump_to_round(progress: Dictionary, round_number: int) -> Dictionary
 	return next
 
 
+## Development seam: starts floor two fresh, as if everything before it had been played, the ride there too.
+static func jump_to_floor_two() -> Dictionary:
+	return arrive(_enter_level(jump_to_round(initial(), BASEMENT_ROUND_COUNT), PHASE_FLOOR_TWO))
+
+
+## Development seam: stands in the dream that leads there, as if everything before it had been played.
+static func jump_to_dream() -> Dictionary:
+	var next := _enter_level(jump_to_round(initial(), BASEMENT_ROUND_COUNT), PHASE_PASSAGE)
+	next["passage_to"] = PHASE_FLOOR_TWO
+	return next
+
+
 ## Starts `level` from its beginning; only the basement has rounds.
 static func _enter_level(progress: Dictionary, level: String) -> Dictionary:
 	var next := progress.duplicate(true)
@@ -370,8 +439,14 @@ static func _enter_level(progress: Dictionary, level: String) -> Dictionary:
 	next["ended"] = []
 	next["talked"] = false
 	next["passage_to"] = ""
+	next["arrived"] = false
 	next["passage_round"] = 0
 	return next
+
+
+## `level` is played after the basement, in the demo or in the full version.
+static func _follows_basement(level: Variant) -> bool:
+	return [LEVEL_ORDER, FULL_LEVEL_ORDER].any(func(order: Array) -> bool: return order.find(level) > order.find(PHASE_BASEMENT))
 
 
 static func _integer_or(raw: Variant, fallback: int) -> int:
@@ -387,7 +462,7 @@ static func _integer_or(raw: Variant, fallback: int) -> int:
 static func _exit_names(raw: Variant) -> Array:
 	var names: Array = []
 	for entry: Variant in raw if raw is Array else []:
-		if entry is String and entry in EXIT_OBJECTS and entry not in names:
+		if entry is String and (entry in EXIT_OBJECTS or entry == WORD_EXIT) and entry not in names:
 			names.append(entry)
 	return names
 

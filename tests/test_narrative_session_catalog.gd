@@ -13,7 +13,6 @@ func _init() -> void:
 	test_epilogue_locales()
 	test_doctor_and_prerequisite_lookup()
 	test_ending_choices_and_unknown_locale_fallback()
-	test_demo_end_text_by_language()
 	test_defensive_copies()
 	test_moved_copy_leaves_meme_game_state()
 	if _failures.is_empty():
@@ -31,16 +30,19 @@ func test_catalog_loads_and_validates() -> void:
 	_assert_true(bool(validation.get("ok", false)), "catalog should validate: %s" % str(validation.get("problems", [])))
 
 
+## The planner's 2026-12-17 cut: the manuscript's 29 lines read in five clicks, the knock on the last.
 func test_opening_narration_in_every_language() -> void:
+	_assert_eq(ChapterOneProgressScript.OPENING_LINE_COUNT, 5, "the opening should be read in five clicks")
+	_assert_eq(ChapterOneProgressScript.KNOCK_LINE_INDEX, 4, "the knock should come with the last line")
 	for locale_code in ["zh", "ja", "en"]:
 		var lines: Array = CatalogScript.opening_lines(locale_code)
 		_assert_eq(lines.size(), ChapterOneProgressScript.OPENING_LINE_COUNT, "%s opening should have every spoken line" % locale_code)
 		for line in lines:
 			_assert_true(not str(line).strip_edges().is_empty(), "%s opening lines should not be empty" % locale_code)
-	_assert_eq(str(CatalogScript.opening_lines("zh")[0]), "你好", "zh opening should start with the manuscript's first line")
-	_assert_eq(str(CatalogScript.opening_lines("ja")[ChapterOneProgressScript.KNOCK_LINE_INDEX]), "君の潜在意識は、もう準備ができたみたいだね。", "ja knock line should follow the manuscript")
-	_assert_eq(str(CatalogScript.opening_lines("en")[0]), "Hello.", "en opening should have its own draft")
-	_assert_eq(str(CatalogScript.opening_lines("en")[ChapterOneProgressScript.KNOCK_LINE_INDEX]), "It seems your subconscious is ready.", "en knock line should stay on the manuscript's line, in the old version's wording (planner, 2026-11-16)")
+	_assert_eq(str(CatalogScript.opening_lines("zh")[0]), "你好。看来你又一次遗忘了我……", "zh opening should start with the manuscript's first lines")
+	_assert_eq(str(CatalogScript.opening_lines("ja")[ChapterOneProgressScript.KNOCK_LINE_INDEX]), "君の潜在意識は、もう準備ができたみたいだね。\nさあ、行って！エミダー……", "ja knock line should follow the manuscript")
+	_assert_eq(str(CatalogScript.opening_lines("en")[0]), "Hello. It seems you've forgotten me again...", "en opening should have its own draft")
+	_assert_eq(str(CatalogScript.opening_lines("en")[ChapterOneProgressScript.KNOCK_LINE_INDEX]), "It seems your subconscious is ready. Go! Emida...", "en knock line should stay on the manuscript's line, in the old version's wording (planner, 2026-11-16)")
 	_assert_eq(CatalogScript.opening_knock_line_index(), ChapterOneProgressScript.KNOCK_LINE_INDEX, "the catalog's knock cue should sit on the progress module's knock line")
 	_assert_true(not CatalogScript.load_catalog().has("prologue"), "the old prologue should leave the catalog")
 
@@ -76,13 +78,6 @@ func test_ending_choices_and_unknown_locale_fallback() -> void:
 	_assert_eq(str((choices[0] as Dictionary).get("label", "")), "Blank", "ending labels should resolve from the content catalog")
 	var fallback: Dictionary = CatalogScript.ending_language_choice("silence", "fr")
 	_assert_eq(str(fallback.get("output", "")), "……", "unknown locales should fall back to zh")
-
-
-func test_demo_end_text_by_language() -> void:
-	_assert_eq(CatalogScript.demo_end_text("zh"), "Demo 到此结束", "zh demo end")
-	_assert_eq(CatalogScript.demo_end_text("ja"), "demoはここまでです", "ja demo end")
-	_assert_eq(CatalogScript.demo_end_text("en"), "The demo ends here.", "en demo end")
-	_assert_eq(CatalogScript.demo_end_text("fr"), "Demo 到此结束", "unknown locales should fall back to zh")
 
 
 func test_defensive_copies() -> void:

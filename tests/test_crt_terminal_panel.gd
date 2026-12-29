@@ -50,7 +50,7 @@ func _run() -> void:
 	await _test_a_hidden_terminal_lets_go_of_the_models()
 	await _test_the_narrator_walks_the_round_through()
 	await _test_outside_a_guided_round_the_narrator_is_silent()
-	await _test_the_lesson_walks_round_one_from_the_post_to_the_open_door()
+	await _test_the_lesson_walks_round_one_from_the_post_to_the_way_out()
 	await _test_the_exit_is_always_usable_and_an_open_round_has_no_lesson()
 	await _test_the_lesson_speaks_every_language()
 
@@ -140,7 +140,8 @@ func _test_a_hidden_terminal_lets_go_of_the_models() -> void:
 
 
 ## #125: the CRT's narrator follows the round from the models: pick, what the post did, the open exit. In round one the
-## lesson's caption says what to do until the exit is open, so the narrator hides meanwhile (planner, 2026-11-16).
+## lesson's caption says what to do until the player has left the screen, so the narrator hides meanwhile (planner,
+## 2026-11-16 and 2026-12-16).
 func _test_the_narrator_walks_the_round_through() -> void:
 	var panel = await _mount()
 	var progress := _model(PropertyKeysScript.CHAPTER_ONE_PROGRESS)
@@ -155,17 +156,21 @@ func _test_the_narrator_walks_the_round_through() -> void:
 	await process_frame
 	var guide := _find(panel, "TerminalGuide") as Label
 	_assert_true(not guide.visible, "round one's lesson should hide the narrator while it shows")
-	progress.replace_all(ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 1), ["door"]))
+	progress.replace_all(ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 1), ["clock"]))
 	await process_frame
-	_assert_eq(_guide_text(panel), _narrated(GuideScript.STEP_OPEN), "an open exit should send the player out")
+	_assert_true(not guide.visible, "the lesson should show the way off the screen by itself")
+	panel.set_shown(false)
+	panel.set_shown(true)
+	await process_frame
+	_assert_eq(_guide_text(panel), _narrated(GuideScript.STEP_OPEN), "an open exit should send a player who comes back out")
 	await _dispose(panel)
 
 
 ## Round one's locked lesson in Chinese, from the first post to the open exit (the old tutorial, planner 2026-11-16):
 ## each step lights its holes with the exit always among them and shows its caption; a click outside the holes reaches
 ## nothing; what would break the step is refused when it comes from this display; leaving and coming back resumes;
-## once the exit is open the lesson is gone and the narrator sends the player to the door.
-func _test_the_lesson_walks_round_one_from_the_post_to_the_open_door() -> void:
+## once the post is made only the exit is lit and usable, and after it the lesson is gone for good.
+func _test_the_lesson_walks_round_one_from_the_post_to_the_way_out() -> void:
 	var panel = await _mount()
 	var teaching := LessonScript.teaching_units(RoomContentScript.room(1), "zh")
 	_model(PropertyKeysScript.CHAPTER_ONE_PROGRESS).replace_all(ProgressScript.jump_to_round(ProgressScript.initial(), 1))
@@ -227,13 +232,26 @@ func _test_the_lesson_walks_round_one_from_the_post_to_the_open_door() -> void:
 	await _click(panel, "NotebookCraftButton")
 	_assert_heard(UiIntentsScript.NOTEBOOK_CRAFT_REQUESTED, {}, "the post button")
 	_assert_true(not (_find(panel, "TerminalGuide") as Label).visible, "the narrator should stay hidden while the lesson shows")
-	# The host judges the post red and opens the exit door.
+	# The host judges the post red and makes the clock the exit.
 	_model(PropertyKeysScript.FREE_SENTENCE_UNITS).replace_all([])
-	_model(PropertyKeysScript.CHAPTER_ONE_PROGRESS).replace_all(ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 1), ["door"]))
+	_model(PropertyKeysScript.CHAPTER_ONE_PROGRESS).replace_all(ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 1), ["clock"]))
 	await _frames(2)
-	_assert_eq(panel.lesson_step(), "", "the open exit should end the lesson")
+	_assert_eq(panel.lesson_step(), LessonScript.STEP_EXIT, "the post made should leave the way off the screen to show")
+	_assert_lesson(panel, LessonScript.STEP_EXIT, ["TerminalExit"], "zh")
+	_assert_eq(panel.lesson_holes().size(), 1, "only the exit should be lit")
+	_heard.clear()
+	await _click(panel, "TerminalAppSocial")
+	_assert_eq(panel.selected_app(), "notebook", "the feed's tab should not be usable while the exit is shown")
+	_assert_true(not _from_terminal(panel, UiIntentsScript.SOCIAL_LIKE_PRESSED, {}), "nothing but the exit should be usable")
+	await _click(panel, "TerminalExit")
+	_assert_heard(UiIntentsScript.TERMINAL_EXIT_REQUESTED, {}, "the lit exit")
+	# The host takes the player off the screen; whoever comes back finds the lesson over.
+	panel.set_shown(false)
+	panel.set_shown(true)
+	await _frames(2)
+	_assert_eq(panel.lesson_step(), "", "the lesson should be over once the screen was left")
 	_assert_true(panel.lesson_holes().is_empty(), "no hole should be left")
-	_assert_eq(_guide_text(panel), _narrated(GuideScript.STEP_OPEN), "the narrator should send the player to the door")
+	_assert_eq(_guide_text(panel), _narrated(GuideScript.STEP_OPEN), "the narrator should send the player to the clock")
 	_assert_true(not (_find(panel, "TerminalAppSocial") as Button).disabled, "the buttons should work again")
 	_assert_true(_from_terminal(panel, UiIntentsScript.SOCIAL_LIKE_PRESSED, {}), "nothing should be refused once the lesson is over")
 	await _dispose(panel)
@@ -247,7 +265,9 @@ func _test_the_exit_is_always_usable_and_an_open_round_has_no_lesson() -> void:
 	_heard.clear()
 	await _click(panel, "TerminalExit")
 	_assert_heard(UiIntentsScript.TERMINAL_EXIT_REQUESTED, {}, "the exit during the lesson")
-	_model(PropertyKeysScript.CHAPTER_ONE_PROGRESS).replace_all(ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 1), ["tv"]))
+	panel.set_shown(false)
+	_model(PropertyKeysScript.CHAPTER_ONE_PROGRESS).replace_all(ProgressScript.deliver(ProgressScript.jump_to_round(ProgressScript.initial(), 1), ["clock"]))
+	panel.set_shown(true)
 	await _frames(2)
 	_assert_eq(panel.lesson_step(), "", "a round whose exit is already open should show no lesson")
 	_model(PropertyKeysScript.CHAPTER_ONE_PROGRESS).replace_all(ProgressScript.jump_to_round(ProgressScript.initial(), 3))
@@ -266,10 +286,32 @@ func _test_the_lesson_speaks_every_language() -> void:
 		_assert_eq(panel.lesson_caption(), NarrativeCatalogScript.crt_lesson_caption(LessonScript.STEP_POST, locale), "%s: the post caption" % locale)
 		_assert_true(_lit_card(panel) != null, "%s: a card should offer a lesson word" % locale)
 		var teaching := LessonScript.teaching_units(RoomContentScript.room(1), locale)
+		await _test_the_open_post_brings_its_lit_word_into_sight(panel, locale)
 		_hold(teaching, locale)
 		await _frames(2)
 		_assert_eq(panel.lesson_caption(), NarrativeCatalogScript.crt_lesson_caption(LessonScript.STEP_NOTEBOOK, locale), "%s: the notebook caption" % locale)
 		await _dispose(panel)
+
+
+## Every post the lesson lights shows its word without the player scrolling for it, also a word in a comment below.
+func _test_the_open_post_brings_its_lit_word_into_sight(panel, locale: String) -> void:
+	var held: Array = []
+	for walked in 6:
+		var lit := _lit_card(panel)
+		if panel.lesson_step() != LessonScript.STEP_POST or lit == null:
+			break
+		await _click_control(panel, lit)
+		await create_timer(0.9).timeout
+		var pane := _find(panel, "SocialDetailScroll") as Control
+		var seen := false
+		for node in _find(panel, "SocialDetailBody").find_children("*", "RichTextLabel", true, false):
+			var label := node as RichTextLabel
+			if not label.is_queued_for_deletion() and "[%s]" % LessonScript.LIT_TAG in label.text and pane.get_global_rect().encloses(label.get_global_rect()):
+				seen = true
+		_assert_true(seen, "%s: the open post should show a word to pick: %s" % [locale, _open_post_id(panel)])
+		held += _offered_in_open_post(panel, LessonScript.teaching_units(RoomContentScript.room(1), locale))
+		_hold(held, locale)
+		await _frames(3)
 
 
 func _test_outside_a_guided_round_the_narrator_is_silent() -> void:

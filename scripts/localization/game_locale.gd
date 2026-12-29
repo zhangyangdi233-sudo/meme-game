@@ -84,6 +84,16 @@ func load_preferences(default_vhs: bool) -> Dictionary:
 	return result
 
 
+## The camera's preferences as they were saved last.
+func saved_camera() -> Dictionary:
+	var config := ConfigFile.new()
+	config.load(preferences_path)
+	return {
+		"enabled": bool(config.get_value("camera", "enabled", false)),
+		"source": str(config.get_value("camera", "source", "computer")),
+	}
+
+
 func save_preferences(vhs_enabled: bool, camera_enabled: bool = false, camera_source: String = "computer") -> bool:
 	var config := ConfigFile.new()
 	config.set_value("language", "selected", language_selected)
@@ -182,13 +192,6 @@ func translate(source: String) -> String:
 			localized_lines.append(translate(line))
 		return "\n".join(localized_lines)
 	return source
-
-
-func translate_array(values: Array) -> Array[String]:
-	var result: Array[String] = []
-	for value in values:
-		result.append(translate(str(value)))
-	return result
 
 
 func first_pickable_unit(source: String) -> String:

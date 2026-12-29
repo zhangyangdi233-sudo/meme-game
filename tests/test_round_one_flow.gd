@@ -2,8 +2,8 @@ extends SceneTree
 ## #125: basement round one played through in the main scene the way a player would, without a document: no NPC
 ## stands in the room. Since the planner restored the old tutorial (2026-11-16), coming down the stairs first plays the
 ## CRT focus cinematic, which takes control until its seven lines are read; at the CRT the locked lesson walks the
-## player from a lit post to the notebook and the post button, its words picked off the terminal's feed; 门是出口 opens
-## the exit, the lesson is gone and the narrator sends the player out; walking out starts round two.
+## player from a lit post to the notebook and the post button, its words picked off the terminal's feed; 钟是出口 makes
+## the clock the exit and the lesson shows the way off the screen; F at the clock starts round two.
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
 const GuideScript = preload("res://scripts/game/basement_guide.gd")
@@ -18,8 +18,8 @@ const StageScript = preload("res://scripts/world/chapter_one_stage.gd")
 const UiIntentsScript = preload("res://scripts/ui_intents.gd")
 const TEST_SAVE_PATH := "user://test_round_one_flow_save.dat"
 const TEST_PREFERENCES_PATH := "user://test_round_one_flow_preferences.cfg"
-## The lesson's sentence: round one's door exit rule.
-const EXIT_RULE := ["门", "是", "出", "口"]
+## The lesson's sentence: round one's clock exit rule.
+const EXIT_RULE := ["钟", "是", "出", "口"]
 
 var _failures: Array[String] = []
 
@@ -101,7 +101,7 @@ func _test_round_one_is_escaped_by_an_exit_rule(game_root) -> void:
 	_assert_true(not (Harness.find_node_by_name(display, "TerminalGuide") as Label).visible, "the narrator should leave the saying to the lesson")
 
 	var picked := await _pick_off_the_feed(game_root, display, EXIT_RULE)
-	_assert_eq(picked, EXIT_RULE, "every word of 门是出口 should be on offer in round one")
+	_assert_eq(picked, EXIT_RULE, "every word of 钟是出口 should be on offer in round one")
 	_assert_eq(terminal.lesson_step(), LessonScript.STEP_NOTEBOOK, "held words should ask for the notebook")
 	(Harness.find_node_by_name(display, "TerminalAppNotebook") as Button).pressed.emit()
 	await process_frame
@@ -109,11 +109,15 @@ func _test_round_one_is_escaped_by_an_exit_rule(game_root) -> void:
 	_assert_eq(terminal.lesson_step(), LessonScript.STEP_COMPOSE, "the notebook should ask for the sentence")
 
 	await _post(game_root, display, EXIT_RULE)
-	_assert_true(ProgressScript.exit_open(game_root.game.chapter_one_progress), "门是出口 should open round one")
+	_assert_true(ProgressScript.exit_open(game_root.game.chapter_one_progress), "钟是出口 should open round one")
 	await process_frame
-	_assert_eq(terminal.lesson_step(), "", "the open exit should end the lesson")
+	_assert_eq(terminal.lesson_step(), LessonScript.STEP_EXIT, "the post made should leave the way off the screen to show")
+	(Harness.find_node_by_name(display, "TerminalExit") as Button).pressed.emit()
+	await process_frame
+	_assert_eq(str(game_root._reality_scene_adapter.interaction_outcome().get("kind")), "none", "the exit should leave the screen")
+	await _enter_terminal(game_root)
+	_assert_eq(terminal.lesson_step(), "", "the lesson should be over once the screen was left")
 	_assert_eq(_guide_text(display), _narrated(GuideScript.STEP_OPEN), "the narrator should send the player out")
-
 	_push_key(game_root, KEY_TAB)
 	await process_frame
 	_assert_eq(str(game_root._reality_scene_adapter.interaction_outcome().get("kind")), "none", "Tab should leave the screen")
@@ -226,18 +230,16 @@ func _narrated(step: String) -> String:
 
 func _walk_out(game_root) -> void:
 	var adapter = game_root._reality_scene_adapter
-	var exit: Vector3 = adapter.chapter_exit_position()
-	adapter.player.position = Vector3(exit.x + 0.7, 0.1, exit.z)
+	adapter.player.position = adapter.chapter_exit_reaches("clock")[0] + Vector3(0.0, 0.05, 0.0)
 	adapter.player.velocity = Vector3.ZERO
-	adapter.yaw = 90.0
-	var before: Dictionary = game_root.game.chapter_one_progress
-	Input.action_press("reality_forward")
-	for frame in 120:
+	for frame in 6:
 		await physics_frame
-		if game_root.game.chapter_one_progress != before:
-			break
-	Input.action_release("reality_forward")
-	# Walking out plays the exit transition every exit object shares before the next stage is built.
+	await process_frame
+	_assert_eq(str(adapter.nearby_outcome().get("object")), "clock", "the clock should answer as the exit")
+	_push_key(game_root, KEY_F)
+	await process_frame
+	_assert_eq(str(adapter.interaction_outcome().get("kind")), "exit", "F at the clock should take the player out")
+	# The exit transition every exit object shares plays before the next stage is built.
 	for frame in 900:
 		if str(adapter.interaction_outcome().get("kind")) != "exit":
 			break

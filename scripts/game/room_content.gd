@@ -1,8 +1,8 @@
 class_name RoomContent
 extends RefCounted
 ## Loads a floor's room data from JSON: the floor's rule box, its shared vocabulary and how many exit rules each round
-## must drop the words of, then one room per round, with its words, the rules of the box it offers, its escapes, its
-## state and its one-shot events. See ADR 0009. Rooms are read-only; `RoomRules` judges against them and `WordDrop`
+## must drop the words of (a room may name its own number), then one room per round, with its words, the rules of the box
+## it offers, its escapes, its state, its one-shot events and whether the X-ray works in it. See ADR 0009. Rooms are read-only; `RoomRules` judges against them and `WordDrop`
 ## decides their words.
 
 const ChapterOneProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
@@ -41,7 +41,8 @@ const EXIT_OBJECTS := ChapterOneProgressScript.EXIT_OBJECTS
 
 
 ## The room of a round, or empty when there is none, with the rules it offers taken from the floor's rule box, the
-## floor's vocabulary under its own and the floor's `guaranteed_exit_rules`. Callers do not change it.
+## floor's vocabulary under its own and, unless it has its own, the floor's `guaranteed_exit_rules`. Callers do not
+## change it.
 static func room(round_number: int, path: String = ROOMS_PATH) -> Dictionary:
 	var catalog: Dictionary = ContentJsonScript.load_dictionary_cached(path, "RoomContent")
 	var authored: Variant = (catalog.get("rooms", {}) as Dictionary).get(str(round_number))
@@ -84,8 +85,8 @@ static func problems_in(catalog: Dictionary, room_count: int = ChapterOneProgres
 			continue
 		if _check_room(rooms[str(round_number)], catalog, "round %d" % round_number, problems):
 			resolved.append(_resolved(rooms[str(round_number)], catalog))
-	if problems.is_empty() and int(catalog.get("guaranteed_exit_rules", 0)) > 0:
-		_check_drop_guarantee(resolved, catalog, policy, problems)
+	if problems.is_empty() and resolved.any(func(checked: Dictionary) -> bool: return int(checked["guaranteed_exit_rules"]) > 0):
+		_check_drop_guarantee(resolved, policy, problems)
 	return problems
 
 
@@ -100,7 +101,8 @@ static func _rule_box(catalog: Dictionary) -> Dictionary:
 
 
 ## The room as callers read it: its rule ids replaced by the box's rules, in the room's order, the floor's vocabulary
-## under the room's own and the floor's guarantee. An id the box lacks is dropped; `_check_room` reports it.
+## under the room's own and the floor's guarantee unless the room has one. An id the box lacks is dropped; `_check_room`
+## reports it.
 static func _resolved(authored: Dictionary, catalog: Dictionary) -> Dictionary:
 	var box := _rule_box(catalog)
 	var resolved := authored.duplicate()
@@ -111,7 +113,7 @@ static func _resolved(authored: Dictionary, catalog: Dictionary) -> Dictionary:
 			rules.append(box[rule_id])
 	resolved["rules"] = rules
 	resolved["vocabulary"] = _merged_vocabulary(catalog.get("vocabulary"), authored.get("vocabulary"))
-	resolved["guaranteed_exit_rules"] = int(catalog.get("guaranteed_exit_rules", 0))
+	resolved["guaranteed_exit_rules"] = int(authored.get("guaranteed_exit_rules", catalog.get("guaranteed_exit_rules", 0)))
 	return resolved
 
 
@@ -182,6 +184,8 @@ static func _check_room(checked: Dictionary, catalog: Dictionary, label: String,
 		problems.append("%s has no objects" % label)
 		return false
 	_check_state_fields(state, label, problems)
+	if checked.has("xray") and not checked["xray"] is bool:
+		problems.append("%s says neither yes nor no to the X-ray" % label)
 	_check_offered(checked, box, label, problems)
 	var resolved := _resolved(checked, catalog)
 	# With a guarantee an exit rule's words come from the drop, so it is checked with the words the drop would add.
@@ -284,6 +288,8 @@ static func _check_escapes(checked: Dictionary, label: String, problems: Array[S
 				problems.append("%s has an escape whose rule %s names no exit object: %s" % [label, escape["rule"], object_name])
 		elif escape["kind"] == RoomRulesScript.ESCAPE_XRAY and escape.get("object") not in EXIT_OBJECTS:
 			problems.append("%s has an X-ray escape naming no exit object: %s" % [label, escape.get("object")])
+		elif escape["kind"] == RoomRulesScript.ESCAPE_XRAY and not RoomRulesScript.xray_works(checked):
+			problems.append("%s has an X-ray escape but the X-ray does not work in it" % label)
 
 
 ## A room's `gift` is a hidden item its NPC gives once helped, so it names a known item and the room stands an NPC.
@@ -296,11 +302,10 @@ static func _check_gift(checked: Dictionary, label: String, problems: Array[Stri
 		problems.append("%s gives %s but stands no NPC to give it" % [label, checked["gift"]])
 
 
-## Every round must drop the words of `guaranteed_exit_rules` exit rules pollution has left clean, in every language
+## Every round must drop the words of its `guaranteed_exit_rules` exit rules pollution has left clean, in every language
 ## the floor writes words for, whatever the player did before: each earlier round used up one exit rule (all of them
 ## when pollution goes on after the exit opens) and every other rule up to this round was posted too.
-static func _check_drop_guarantee(rooms: Array[Dictionary], catalog: Dictionary, policy: Dictionary, problems: Array[String]) -> void:
-	var wanted := int(catalog.get("guaranteed_exit_rules", 0))
+static func _check_drop_guarantee(rooms: Array[Dictionary], policy: Dictionary, problems: Array[String]) -> void:
 	_check_exit_subjects_apart(rooms, problems)
 	for locale_code: String in SUPPORTED_LOCALES:
 		if not rooms.any(func(checked: Dictionary) -> bool: return not ((checked["words"] as Dictionary).get(locale_code, []) as Array).is_empty()):
@@ -309,6 +314,7 @@ static func _check_drop_guarantee(rooms: Array[Dictionary], catalog: Dictionary,
 		var other_rules: Array[Dictionary] = []
 		for index in rooms.size():
 			var checked: Dictionary = rooms[index]
+			var wanted := int(checked["guaranteed_exit_rules"])
 			var exits := RoomRulesScript.exit_rules(checked)
 			for rule: Dictionary in checked["rules"]:
 				if rule not in exits and rule not in other_rules:

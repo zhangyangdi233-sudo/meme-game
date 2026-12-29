@@ -2,6 +2,7 @@ extends SceneTree
 ## In a run F10 toggles settings and Escape closes them; Escape with nothing to leave opens them (old version).
 ## In the prologue the keys reach the host too; inside the CRT terminal Escape first leaves the terminal.
 ## Opening releases the mouse; closing recaptures it only in the plain world view. An open Dialog keeps both keys.
+## A system screenshot shortcut or a focus loss frees the captured pointer until a click on the street.
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
 const PropertyKeysScript = preload("res://scripts/property_keys.gd")
@@ -32,6 +33,7 @@ func _main() -> void:
 	await _test_terminal_keys(game_root)
 	await _test_a_language_change_in_the_terminal_keeps_the_cursor(game_root)
 	await _test_world_keys(game_root)
+	await _test_screenshot_shortcut_frees_the_pointer(game_root)
 	await _test_dialog_holds_the_keys(game_root)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	game_root.queue_free()
@@ -145,6 +147,30 @@ func _test_world_keys(game_root) -> void:
 	_assert_true(not game_root._reality_mouse_look_enabled, "closing with the phone up should leave the cursor free")
 
 
+## A system screenshot (Cmd+Shift+4, Win+Shift+S, Print Screen) or another app needs the pointer: the first key or the
+## focus loss frees it without opening settings or flattening the lens, and a click on the street takes the look back.
+func _test_screenshot_shortcut_frees_the_pointer(game_root) -> void:
+	game_root.set_view_state("npc_up")
+	_assert_true(game_root._reality_mouse_look_enabled, "setup should capture the mouse look in the world view")
+	var center := Vector2(game_root.get_viewport().get_visible_rect().size) * 0.5
+	for keycode in [KEY_META, KEY_PRINT]:
+		var label := OS.get_keycode_string(keycode)
+		_push_key(game_root, keycode)
+		await process_frame
+		_assert_true(not game_root._reality_mouse_look_enabled, "%s should free the captured pointer" % label)
+		_assert_true(game_root._vhs_overlay.is_lens_bowed(), "%s should keep the lens bowed for the screenshot" % label)
+		_assert_true(not _settings_open(), "%s should not open settings" % label)
+		_assert_eq(str(game_root.game.view_state), "npc_up", "%s should stay in the world view" % label)
+		await _click_at(game_root, center)
+		_assert_true(game_root._reality_mouse_look_enabled, "a click on the street should take the look back after %s" % label)
+	game_root.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_assert_true(not game_root._reality_mouse_look_enabled, "losing window focus should free the captured pointer")
+	game_root.notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	_assert_true(not game_root._reality_mouse_look_enabled, "coming back should wait for a click before capturing")
+	await _click_at(game_root, center)
+	_assert_true(game_root._reality_mouse_look_enabled, "a click on the street should take the look back after a focus loss")
+
+
 func _test_dialog_holds_the_keys(game_root) -> void:
 	var dialog := RegistryScript.resolve(ServiceKeysScript.DIALOG) as ScreenManager
 	dialog.open({
@@ -172,6 +198,18 @@ func _push_key(game_root, keycode: Key) -> void:
 		key.physical_keycode = keycode
 		key.pressed = pressed
 		game_root.get_viewport().push_input(key, true)
+
+
+func _click_at(game_root, click_point: Vector2) -> void:
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = click_point
+		click.global_position = click_point
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+		click.pressed = pressed
+		game_root.get_viewport().push_input(click, true)
+		await process_frame
 
 
 func _remove_files() -> void:

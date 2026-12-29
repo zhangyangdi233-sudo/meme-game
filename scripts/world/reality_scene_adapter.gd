@@ -13,6 +13,14 @@ class_name RealitySceneAdapter
 ## playing. The wall switch is a `switch` outcome while an event it can end goes on. Round one's CRT focus cinematic
 ## (a Room event) is a `crt_focus` outcome while it plays: no walking, its line advanced by `advance_crt_focus`, and the
 ## look pose turns to the CRT with a narrower `fov` and, while the room is isolated, the CRT's `cull_mask`.
+## The opening's white door opens by itself on an elevator; `ride_elevator` starts its ride, an `elevator` outcome until
+## it arrives. The last round's exit door leads to one too: leaving by that door from inside it rides on into the dream. The player keeps walking and looking in the car, except while the look is held on the place where the
+## hidden floor's button comes up (`interaction_active`), when the pose's view goes to it.
+## The passage that leads out of the basement for good is no chapter stage but the dream (`DreamEnding`): it steers the player
+## and the look while its shows play. In the demo the player stepping into its elevator is an `ending` outcome until the
+## screen has gone black. In the full version that elevator goes on to floor two (`ElevatorRideCrossing`): an `elevator`
+## outcome while it rides, seen from its security camera; from the threshold on the player walks there (`past_dream`), and
+## the world is theirs again.
 
 const RealityFloorGeneratorScript = preload("res://scripts/reality_floor_generator.gd")
 const FloorComposerScript = preload("res://scripts/game/floor_composer.gd")
@@ -21,6 +29,18 @@ const UiPaletteScript = preload("res://scripts/ui/ui_palette.gd")
 const ChapterOneProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
 const ChapterOneStageScript = preload("res://scripts/world/chapter_one_stage.gd")
 const CarpetFootstepsScript = preload("res://scripts/world/carpet_footsteps.gd")
+const WalkSwayScript = preload("res://scripts/world/walk_sway.gd")
+const DreamEndingScript = preload("res://scripts/world/dream_ending.gd")
+const ElevatorRideCrossingScript = preload("res://scripts/world/elevator_ride_crossing.gd")
+const ElevatorRideStandInScript = preload("res://scripts/world/elevator_ride_stand_in.gd")
+const HotelVisitScript = preload("res://scripts/world/hotel_visit.gd")
+const FloorTwoWayScript = preload("res://scripts/world/floor_two/floor_two_way.gd")
+const WordLevelScript = preload("res://scripts/words/word_level.gd")
+const GameEventBusScript = preload("res://scripts/ui/game_event_bus.gd")
+const GameEventsScript = preload("res://scripts/game_events.gd")
+
+## What `_built_stage` says while the dream is built.
+const DREAM_STAGE := "dream"
 
 const MOVE_SPEED := 3.3
 const SPRINT_MULTIPLIER := 1.85
@@ -31,7 +51,6 @@ const SAFE_INSET := 1.2
 ## Chapter rooms are small; the opening's bounds already sit inside its ground.
 const CHAPTER_SAFE_INSET := 0.35
 ## Opening the white door: it swings for the first seconds while the player is walked through, then the stage changes.
-const DOOR_SWING_SECONDS := 1.6
 const DOOR_TRANSITION_SECONDS := 2.4
 ## Where the walk through the white door ends, past the door center.
 const DOOR_WALK_THROUGH := Vector3(0.0, 0.0, -0.8)
@@ -71,8 +90,20 @@ const EXIT_REACH_HEIGHT := 0.8
 const ACTOR_REACH_HEIGHT := 0.8
 const MIN_PITCH := -68.0
 const MAX_PITCH := 72.0
+## Out of the last elevator, on floor two, the player looks this far down (degrees).
+const FLOOR_TWO_PITCH := -2.0
 
 signal nearby_targets_changed()
+## The player was carried on with everything round them (the elevator reached the next level's floor): the view follows
+## by `by`, so nothing moves on screen.
+signal view_carried(by: Transform3D)
+## What the player sees has changed: in one cut from their own eyes to the elevator's security camera, or back
+## (`on_security_camera`); a floor two that films them (`sight_is_filmed`) has no cut there, the camera moves.
+signal sight_cut()
+
+## The player has come out of the elevator on floor two; and has gone from there by its exit: what comes after it takes them on.
+signal floor_two_reached()
+signal floor_two_left()
 
 var player: CharacterBody3D
 var floor: RealityFloorGenerator
@@ -89,13 +120,14 @@ var _host: Node3D
 var _interaction_active := false
 var _gaze_before_interaction: Dictionary = {}
 var _chapter_stage: ChapterOneStage
+var _ending: DreamEnding
 ## The basement carpet's footsteps. The adapter owns them because the player body and the stage kind live here.
 var _footsteps: CarpetFootstepsScript
+var _walk_sway := WalkSwayScript.new()
 ## The chapter phase the stage was built for; empty while the tower street is built.
 var _built_stage := ""
 ## The basement round the stage was built for; zero outside the basement.
 var _built_round := 0
-var _nearby_door := false
 var _nearby_terminal := false
 var _nearby_phone := false
 ## The events the wall switch in reach would end, or empty when it is out of reach or would do nothing.
@@ -115,13 +147,19 @@ var _terminal_active := false
 var _door_time := -1.0
 var _door_from := Vector3.ZERO
 var _paused := false
+## The full version only: the ride from the dream's elevator to floor two and what stands before its doors there, both made
+## while the player walks the dream; and floor two while it is still being read and may not stand anywhere yet.
+var _crossing: ElevatorRideCrossing
+var _floor_two: ElevatorRideLevel
+var _floor_two_comes: ElevatorRideLevel
+## The player has stepped into that elevator: it takes them to floor two, and that is where they are from then on.
+var _rides_on := false
 
 
 func attach_to(host: Node3D) -> void:
 	_host = host
 	name = "RealitySceneAdapterHost"
 	host.add_child(self)
-
 
 
 func build_world_nodes() -> void:
@@ -150,7 +188,11 @@ func build_world_nodes() -> void:
 	_footsteps.walk_speed = MOVE_SPEED
 	_footsteps.sprint_speed = MOVE_SPEED * SPRINT_MULTIPLIER
 	add_child(_footsteps)
+	_walk_sway.walk_speed = MOVE_SPEED
+	_walk_sway.sprint_speed = MOVE_SPEED * SPRINT_MULTIPLIER
+	_walk_sway.reset()
 
+	_clear_crossing()
 	floor =RealityFloorGeneratorScript.new()
 	floor.name = "RealityFloor"
 	_host.add_child(floor)
@@ -164,6 +206,7 @@ func reset_session_state() -> void:
 	_exit_time = -1.0
 	if _footsteps != null:
 		_footsteps.reset()
+	_walk_sway.reset()
 	if floor != null:
 		yaw = floor.start_yaw_degrees()
 	pitch = 0.0
@@ -174,7 +217,6 @@ func reset_session_state() -> void:
 func clear_nearby_targets() -> void:
 	nearby_actor = null
 	nearby_item = null
-	_nearby_door = false
 	_nearby_terminal = false
 	_nearby_phone = false
 	_nearby_switch = []
@@ -185,9 +227,19 @@ func rebuild_floor(deps: Dictionary) -> void:
 	if floor == null:
 		return
 	var stage_phase := _chapter_stage_phase(deps)
+	if stage_phase in [DREAM_STAGE, ChapterOneProgressScript.PHASE_FLOOR_TWO]:
+		if ChapterOneProgressScript.demo_ended(_chapter_progress(deps)) or not bool(deps.get("in_run", true)):
+			_build_nothing(stage_phase)
+		elif stage_phase == DREAM_STAGE:
+			_build_ending()
+		else:
+			_go_on_to_floor_two(ChapterOneProgressScript.has_arrived(_chapter_progress(deps)))
+		return
 	if not stage_phase.is_empty():
 		_build_chapter_stage(stage_phase, deps)
 		return
+	_clear_ending()
+	_clear_crossing()
 	if _chapter_stage != null:
 		_clear_chapter_stage()
 		floor.visible = _street_shown()
@@ -239,14 +291,22 @@ func rebuild_floor(deps: Dictionary) -> void:
 func ensure_floor_current(deps: Dictionary) -> void:
 	if floor == null:
 		return
-	# The opening stays built while its door opens, and a round while the player leaves it by an exit; the next stage
-	# follows once the walk through or the exit transition has ended.
-	if _door_time >= 0.0 or _exit_time >= 0.0:
+	# The passage stays built while the player walks into its light, and a round while the player leaves it by an exit;
+	# the next stage follows once that has ended. Floor two comes with the ride there.
+	if _door_time >= 0.0 or _exit_time >= 0.0 or _leaving_dream() or _rides_on:
 		return
 	var stage_phase := _chapter_stage_phase(deps)
 	# Each basement round is built afresh: walking out of one starts the next at the top of the stairs.
-	if stage_phase != _built_stage or ChapterOneProgressScript.round_of(_chapter_progress(deps)) != _built_round:
-		rebuild_floor(deps)
+	var round_number := ChapterOneProgressScript.round_of(_chapter_progress(deps))
+	if stage_phase != _built_stage or round_number != _built_round:
+		if _chapter_stage != null and _elevator_riding() and _elevator_reaches(stage_phase, round_number):
+			# The elevator's next floor is built round it once its doors are shut and the level has loaded. A jump to any
+			# other round leaves the ride.
+			if not _chapter_stage.elevator_awaits_floor() or not ChapterOneStageScript.level_ready(stage_phase):
+				return
+			_ride_into(stage_phase, deps)
+		else:
+			rebuild_floor(deps)
 	if not stage_phase.is_empty():
 		if _chapter_stage != null:
 			_chapter_stage.sync_progress(_chapter_progress(deps))
@@ -287,11 +347,26 @@ static func npc_count_for_floor(floor_number: int) -> int:
 func update_player(delta: float, deps: Dictionary) -> void:
 	if player == null:
 		return
+	if _rides_on:
+		_ride_to_floor_two(delta, deps)
+		return
+	if in_dream():
+		_walk_dream(delta, deps)
+		return
+	# The title stands where the dream was, or floor two could not be reached: there is nothing to walk on.
+	if _built_stage in [DREAM_STAGE, ChapterOneProgressScript.PHASE_FLOOR_TWO]:
+		return
 	if _chapter_stage != null:
 		_chapter_stage.advance_events(delta, _world_held(deps))
 		_chapter_stage.advance_crt_focus(delta)
+		_chapter_stage.advance_opening(delta)
+		_chapter_stage.advance_elevator_ride(delta)
 	# Round one's CRT focus cinematic takes the player's control: no walking until the view has turned back.
 	if _crt_focus_playing():
+		player.velocity = Vector3.ZERO
+		_tick_footsteps(delta, false)
+		return
+	if _elevator_holds_look():
 		player.velocity = Vector3.ZERO
 		_tick_footsteps(delta, false)
 		return
@@ -309,26 +384,8 @@ func update_player(delta: float, deps: Dictionary) -> void:
 		return
 	# A held world (open settings, a window out of focus) holds the player too: Escape now opens settings in the world,
 	# and walking on under the window was possible.
-	var can_walk: bool = str(deps.get("view_state", "")) == "npc_up" and not _interaction_active and not _terminal_active and not _paused
-	var input_vector := Vector2.ZERO
-	if can_walk:
-		input_vector = Input.get_vector("reality_left", "reality_right", "reality_forward", "reality_back")
-	var local_direction := Vector3(input_vector.x, 0.0, input_vector.y)
-	var world_direction := Basis(Vector3.UP, deg_to_rad(yaw)) * local_direction
-	if world_direction.length_squared() > 0.001:
-		world_direction = world_direction.normalized()
-	var speed_multiplier := SPRINT_MULTIPLIER if can_walk and Input.is_action_pressed("reality_sprint") else 1.0
-	var target_velocity := world_direction * MOVE_SPEED * speed_multiplier
-	var acceleration := ACCELERATION * speed_multiplier
-	player.velocity.x = move_toward(player.velocity.x, target_velocity.x, acceleration * delta)
-	player.velocity.z = move_toward(player.velocity.z, target_velocity.z, acceleration * delta)
-	if not player.is_on_floor():
-		player.velocity.y -= 18.0 * delta
-	else:
-		player.velocity.y = 0.0
-	player.rotation.y = deg_to_rad(yaw)
-	if player.is_inside_tree() and player.get_world_3d() != null:
-		player.move_and_slide()
+	var can_walk: bool = str(deps.get("view_state", "")) == "npc_up" and not _interaction_active and not _terminal_active and not _paused and not bool(deps.get("hands_busy", false))
+	_move_player(_wanted_velocity() * float(deps.get("walks_at", 1.0)) if can_walk else Vector3.ZERO, can_walk, delta)
 	if _should_recover_player():
 		_recover_player()
 	elif player.is_on_floor() and _contains_playable(player.position, _safe_inset()):
@@ -338,21 +395,278 @@ func update_player(delta: float, deps: Dictionary) -> void:
 	_tick_footsteps(delta, can_walk)
 
 
+## Where the keys ask to go, as a speed along the floor.
+func _wanted_velocity() -> Vector3:
+	var input_vector := Input.get_vector("reality_left", "reality_right", "reality_forward", "reality_back")
+	var world_direction := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(input_vector.x, 0.0, input_vector.y)
+	if world_direction.length_squared() > 0.001:
+		world_direction = world_direction.normalized()
+	return world_direction * MOVE_SPEED * _sprint_multiplier()
+
+
+func _sprint_multiplier() -> float:
+	return SPRINT_MULTIPLIER if Input.is_action_pressed("reality_sprint") else 1.0
+
+
+func _move_player(target_velocity: Vector3, can_walk: bool, delta: float) -> void:
+	var acceleration := ACCELERATION * (_sprint_multiplier() if can_walk else 1.0)
+	player.velocity.x = move_toward(player.velocity.x, target_velocity.x, acceleration * delta)
+	player.velocity.z = move_toward(player.velocity.z, target_velocity.z, acceleration * delta)
+	if not player.is_on_floor():
+		player.velocity.y -= 18.0 * delta
+	else:
+		player.velocity.y = 0.0
+	player.rotation.y = deg_to_rad(yaw)
+	if player.is_inside_tree() and player.get_world_3d() != null:
+		player.move_and_slide()
+
+
+## One tick of the dream: it may hold the walk and the look for its shows, and it hears and answers every step.
+func _walk_dream(delta: float, deps: Dictionary) -> void:
+	if ChapterOneProgressScript.leads_to_floor_two(_chapter_progress(deps)):
+		_make_crossing_ready()
+	var can_walk: bool = str(deps.get("view_state", "")) == "npc_up" and not _paused
+	_move_player(_ending.steer(_wanted_velocity() if can_walk else Vector3.ZERO), can_walk, delta)
+	var look := _ending.own_look(Vector2(yaw, pitch), delta)
+	yaw = look.x
+	pitch = look.y
+	_walk_sway.advance(player.position, player.is_on_floor(), CarpetFootstepsScript.STRIDE_METERS, delta, -1.0, yaw)
+	# Held, the body still slides to a stop. No ride to floor two begins then: its camera would take no picture until the
+	# game is let go, and leave the screen black.
+	_ending.walked(_walk_sway.contacts(), not (_paused and is_instance_valid(_crossing)))
+
+
+## Development seam: the dream begins where its last elevator is about to come.
+func wait_for_last_lift() -> void:
+	if in_dream():
+		_ending.begin_late()
+
+
+## The player walks the dream after the last round, until the demo's end stands on the screen or the doors of the ride to floor
+## two have shut before it.
+func in_dream() -> bool:
+	return _ending != null and is_instance_valid(_ending) and not _ending.is_queued_for_deletion()
+
+
+## The player is in the dream's elevator, which ends the demo, and the screen goes black.
+func _leaving_dream() -> bool:
+	return not _rides_on and in_dream() and _ending.is_over() and _ending.ended < DreamEndingScript.TITLE_AFTER
+
+
+## The player is in the dream's elevator. In the full version it rides on with them; floor two need not stand yet, the ride
+## travels until it does.
+func _on_dream_crossed() -> void:
+	if is_instance_valid(_crossing):
+		if _crossing.build():
+			_rides_on = true
+			_crossing.begin(_ending.ride_on(), Vector2(yaw, pitch))
+		else:
+			push_error("The ride to floor two cannot be taken: a file of it is missing")
+	GameEventBusScript.raise_event(GameEventsScript.PASSAGE_DOOR_ENTERED)
+
+
+## Loads the ride to floor two and what stands before its doors there behind the player's walk through the dream, and makes
+## each in a tick of its own once it has come in: the hotel, or a plain room for it in a copy without the hotel's files. There one
+## walks and looks, no more: F finds nothing (`refresh_nearby_actor`), and the host keeps the phone down and X to itself
+## (`past_dream`). ADR 0005 says what it takes to play it.
+func _make_crossing_ready() -> void:
+	if not is_instance_valid(_crossing):
+		_crossing = ElevatorRideCrossingScript.new()
+		_crossing.name = "ElevatorRideCrossing"
+		_host.add_child(_crossing)
+		_crossing.set_paused(_paused)
+		_crossing.sealed.connect(_on_dream_shut_out)
+		if in_dream():
+			_ending.leads_on()
+		_crossing.taken_over.connect(sight_cut.emit)
+		_crossing.crossed.connect(_on_floor_two_reached)
+	elif _floor_two_comes != null:
+		if _floor_two_comes.is_built():
+			_floor_two = _floor_two_comes
+			_floor_two_comes = null
+			_crossing.arrive_at(_floor_two)
+	elif _floor_two == null:
+		var stands_in := not FloorTwoWayScript.is_here() and not HotelVisitScript.is_here()
+		if _crossing.make_ready(ElevatorRideStandInScript.files() if stands_in else PackedStringArray()):
+			_floor_two_comes = _new_floor_two()
+			_floor_two_comes.build()
+
+
+## Floor two as far as this copy of the project has it: the hotel with the maze behind it, the hotel alone, or a plain room.
+func _new_floor_two() -> ElevatorRideLevel:
+	var level: ElevatorRideLevel
+	if FloorTwoWayScript.is_here():
+		level = FloorTwoWayScript.new()
+		level.name = "FloorTwo"
+	elif HotelVisitScript.is_here():
+		level = HotelVisitScript.new()
+		level.name = "FloorTwoHotel"
+	else:
+		level = ElevatorRideStandInScript.new()
+		level.name = "FloorTwoStandIn"
+	return level
+
+
+## The player has the dream behind them: on the ride to floor two, or on it.
+func past_dream() -> bool:
+	return _rides_on
+
+
+## The player sees the picture of the elevator's security camera, and not with their own eyes.
+func on_security_camera() -> bool:
+	return _rides_on and is_instance_valid(_crossing) and _crossing.riding()
+
+
+## Floor two has the player's camera in its own hands: it shows what they see, and nothing of the game's lies over that.
+func sight_is_filmed() -> bool:
+	return _rides_on and is_instance_valid(_floor_two) and _floor_two.is_filmed()
+
+
+## Floor two moves the player by rules of its own, and is told what they hold in their hands (`hold_xray`, `use`).
+func floor_two_leads() -> bool:
+	return sight_is_filmed() and _floor_two.leads()
+
+
+## The X-ray on floor two: held up by its key, or in the hands with its frame where `frame` says.
+func hold_floor_two_xray(held: bool, frame: Rect2) -> void:
+	_floor_two.hold_xray(held, frame)
+
+
+func use_on_floor_two() -> bool:
+	return _floor_two.use()
+
+
+## Development and story seam: the player stands at a place of floor two by its name (`FloorTwoWay.PLACES`). False when it is not there yet.
+func start_on_floor_two(place: String) -> bool:
+	return sight_is_filmed() and _floor_two.start_at(place)
+
+
+## The words of floor two, from the moment the player sees it with their own eyes; null during the ride and anywhere else.
+func floor_two_words() -> WordLevelScript:
+	return _floor_two.words() if _rides_on and is_instance_valid(_floor_two) and _crossing.seen_by_player() else null
+
+
+## One tick of the ride to floor two, and of the walk there. At first the doors shut before the player's own eyes. During the ride the
+## keys move the man whom the security camera sees, and the player's body goes along with him; since the camera has come off its
+## wall they walk and look for themselves again, as far as the ride lets them until it is in their hand (`steer`, `hands`).
+func _ride_to_floor_two(delta: float, deps: Dictionary) -> void:
+	if _floor_two == null:
+		_make_crossing_ready()
+	_crossing.look_through(0.0 if sight_is_filmed() else float(deps.get("lens_bow", 0.0)))
+	if _crossing.before_own_eyes():
+		_shut_before_eyes(delta)
+		return
+	var can_walk: bool = str(deps.get("view_state", "")) == "npc_up" and not _paused and not bool(deps.get("hands_busy", false))
+	var keys := Input.get_vector("reality_left", "reality_right", "reality_forward", "reality_back") if can_walk else Vector2.ZERO
+	_crossing.advance(delta, Vector2(keys.x, -keys.y), can_walk and Input.is_physical_key_pressed(KEY_SPACE))
+	if _crossing.riding():
+		_stand_at(_crossing.place())
+		return
+	if _paused and sight_is_filmed():
+		return
+	if floor_two_leads():
+		var led := _floor_two.lead(delta, _crossing.leads_on(Vector2(keys.x, -keys.y), MOVE_SPEED), can_walk and Input.is_action_pressed("reality_sprint"))
+		player.position = led.origin
+		player.rotation.y = led.basis.get_euler().y
+		_last_safe_position = player.position
+		_crossing.track(player.position)
+		return
+	var goes := _crossing.steer(_wanted_velocity() if can_walk else Vector3.ZERO)
+	if sight_is_filmed():
+		goes = _floor_two.steer(goes)
+		var look := _floor_two.own_look(Vector2(yaw, pitch))
+		yaw = look.x
+		pitch = look.y
+		_floor_two.look(yaw, pitch)
+	_move_player(goes, can_walk, delta)
+	if player.position.y < FALL_RECOVERY_Y:
+		player.position = _last_safe_position
+		player.velocity = Vector3.ZERO
+	_crossing.track(player.position)
+	if sight_is_filmed():
+		_floor_two.walked(player.position, player.is_on_floor(), delta)
+	else:
+		_tick_footsteps(delta, can_walk)
+
+
+## The player is in the last elevator and turns round, and its doors shut before their own eyes.
+func _shut_before_eyes(delta: float) -> void:
+	_crossing.advance(delta)
+	if _paused or not _crossing.before_own_eyes():
+		return
+	var look := _crossing.own_look()
+	yaw = wrapf(look.x, -180.0, 180.0)
+	pitch = look.y
+	_move_player(_crossing.steps(player.position), false, delta)
+	_walk_sway.advance(player.position, player.is_on_floor(), CarpetFootstepsScript.STRIDE_METERS, delta, -1.0, yaw)
+	_crossing.track(player.position)
+
+
+## The last elevator's doors are shut: the dream before them goes, and the car stands in floor two's doorway with the player
+## in it, their view with them.
+func _on_dream_shut_out() -> void:
+	var stood := Transform3D(Basis(Vector3.UP, deg_to_rad(yaw)), player.position)
+	_clear_ending()
+	_stand_at(_crossing.place())
+	view_carried.emit(_crossing.place() * stood.affine_inverse())
+
+
+func _on_floor_two_reached(place: Transform3D, velocity: Vector3, _wish: Vector2) -> void:
+	_stand_at(place)
+	player.velocity = velocity
+	_last_safe_position = player.position
+	_walk_sway.reset()
+	_footsteps.reset()
+	_floor_two.left.connect(floor_two_left.emit)
+	_floor_two.receive(player, _host.get_viewport().get_camera_3d(), _crossing.car)
+	if sight_is_filmed():
+		_floor_two.look(yaw, pitch)
+		_crossing.look_through(0.0)
+	sight_cut.emit()
+	floor_two_reached.emit()
+
+
+func _stand_at(place: Transform3D) -> void:
+	player.position = place.origin
+	player.velocity = Vector3.ZERO
+	yaw = rad_to_deg(place.basis.get_euler().y)
+	pitch = FLOOR_TWO_PITCH
+	player.rotation.y = deg_to_rad(yaw)
+
+
+## Ends the ride to floor two wherever it is, with what stands there; what of it is still being made goes too.
+func _clear_crossing() -> void:
+	if is_instance_valid(_crossing):
+		if _crossing.get_parent() != null:
+			_crossing.get_parent().remove_child(_crossing)
+		_crossing.queue_free()
+	if is_instance_valid(_floor_two_comes):
+		_floor_two_comes.dismiss(_host.get_tree())
+	_crossing = null
+	_floor_two = null
+	_floor_two_comes = null
+	_rides_on = false
+
+
 ## The carpet sounds only in a basement round with the world in the player's hands: the phone down, settings closed
 ## (`_paused` also holds for a lost focus), outside the CRT terminal and any conversation (`can_walk`), no door or exit
 ## transition (their branches pass false), and on the room's floor: the wooden stairs stay silent (old version's mix).
+## What stands for floor two has the same carpet.
 func _tick_footsteps(delta: float, world_free: bool) -> void:
 	if _footsteps == null or player == null:
 		return
 	var in_basement_round := _chapter_stage != null and _built_stage == ChapterOneProgressScript.PHASE_BASEMENT
-	var enabled := world_free and in_basement_round and CarpetFootstepsScript.on_carpet(player.position)
+	var enabled := world_free and (in_basement_round or _rides_on) and CarpetFootstepsScript.on_carpet(player.position)
 	_footsteps.advance(player.position, enabled, player.is_on_floor(), delta)
+	var speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var contact := _footsteps.step_progress(speed) if enabled else -1.0
+	_walk_sway.advance(player.position, world_free and player.is_on_floor(), _footsteps.stride_for_speed(speed), delta, contact, yaw)
 
 
-## Whether the world is held for the room's events: the phone up, the CRT entered, or the white door or an exit's
-## transition playing. Open settings and a lost focus hold it through `set_paused`.
+## Whether the world is held for the room's events: the phone up, the CRT entered, the white door or an exit's
+## transition playing, or the elevator's doors shut on the player between floors. Open settings and a lost focus hold it through `set_paused`.
 func _world_held(deps: Dictionary) -> bool:
-	return str(deps.get("view_state", "")) != "npc_up" or _terminal_active or _door_time >= 0.0 or _exit_time >= 0.0
+	return str(deps.get("view_state", "")) != "npc_up" or _terminal_active or _door_time >= 0.0 or _exit_time >= 0.0 or _elevator_sealed()
 
 
 ## The X-ray looks (X held, or the hands' frame): the stage shows what only it shows (#114).
@@ -434,11 +748,23 @@ func portal_crossing() -> Dictionary:
 	}
 
 
+## A floor two that is still being read when the game ends stands nowhere, and would be forgotten.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_floor_two_comes):
+		_floor_two_comes.free()
+
+
 ## Opening settings (or losing the window's focus) holds the knock, a door that is opening and the room's events.
 func set_paused(paused: bool) -> void:
 	_paused = paused
 	if _chapter_stage != null:
 		_chapter_stage.set_paused(paused)
+	if in_dream():
+		_ending.set_paused(paused)
+	if is_instance_valid(_crossing):
+		_crossing.set_paused(paused)
+	if _floor_two != null:
+		_floor_two.set_paused(paused)
 
 
 ## Where the player stands to use the basement CRT; zero when no stage has one.
@@ -454,6 +780,11 @@ func terminal_screen_uv(origin: Vector3, direction: Vector3) -> Vector2:
 	if screen == null:
 		return CrtScreen.MISS
 	return screen.uv_at(origin, direction)
+
+
+## The basement round the player is in, for the words of floor one; null anywhere else.
+func basement_stage() -> ChapterOneStage:
+	return _chapter_stage if _chapter_stage != null and is_instance_valid(_chapter_stage) and _built_stage == ChapterOneProgressScript.PHASE_BASEMENT else null
 
 
 ## Shows the terminal's display on the CRT's glass, with or without its own VHS look.
@@ -510,14 +841,23 @@ func chapter_contains(position: Vector3) -> bool:
 
 
 func apply_look_delta(relative_motion: Vector2, sensitivity: float) -> void:
+	if _rides_on and is_instance_valid(_crossing):
+		sensitivity *= _crossing.hands()
+	if sight_is_filmed() and _floor_two.shows():
+		return
 	yaw = wrapf(yaw - relative_motion.x * sensitivity, -180.0, 180.0)
-	pitch = clampf(pitch - relative_motion.y * sensitivity, MIN_PITCH, MAX_PITCH)
+	pitch -= relative_motion.y * sensitivity
+	# Where floor two leads it turns the view as well (a fall, a film, a corridor that turns) and only takes turns from here: it keeps the limits itself, of
+	# where they really look. Limits of this number would be reached while they still look straight ahead.
+	if not floor_two_leads():
+		pitch = clampf(pitch, MIN_PITCH, MAX_PITCH)
+	if sight_is_filmed():
+		_floor_two.look(yaw, pitch)
 
 
 func refresh_nearby_actor(deps: Dictionary) -> void:
 	var previous_actor := nearby_actor
 	var previous_item := nearby_item
-	var previous_door := _nearby_door
 	var previous_terminal := _nearby_terminal
 	var previous_phone := _nearby_phone
 	var previous_switch := _nearby_switch
@@ -529,23 +869,31 @@ func refresh_nearby_actor(deps: Dictionary) -> void:
 		or _crt_focus_playing()
 		or _door_time >= 0.0
 		or _exit_time >= 0.0
+		or _elevator_riding()
+		or in_dream()
+		or _rides_on
 		or floor == null
 		or player == null
 	):
 		clear_nearby_targets()
-		if previous_actor != null or previous_item != null or previous_door or previous_terminal or previous_phone or not previous_switch.is_empty() or not previous_exit.is_empty():
+		if previous_actor != null or previous_item != null or previous_terminal or previous_phone or not previous_switch.is_empty() or not previous_exit.is_empty():
 			nearby_targets_changed.emit()
 		return
 	if _chapter_stage != null:
-		_nearby_door = _door_in_reach(deps)
-		_nearby_terminal = _terminal_in_reach()
-		_nearby_phone = _phone_in_reach()
-		_nearby_switch = _chapter_stage.switch_targets() if _switch_in_reach() else []
-		_find_exit_in_reach(deps)
+		if bool(deps.get("words_rule", false)):
+			# In the full version the words answer for terminal, switch and exits (`words_in_game.gd`).
+			_nearby_terminal = false
+			_nearby_phone = false
+			_nearby_switch = []
+			_nearby_exit = ""
+		else:
+			_nearby_terminal = _terminal_in_reach()
+			_nearby_phone = _phone_in_reach()
+			_nearby_switch = _chapter_stage.switch_targets() if _switch_in_reach() else []
+			_find_exit_in_reach(deps)
 		nearby_actor = _nearest_actor(_chapter_stage.interactable_actors())
 		if (
-			previous_door != _nearby_door
-			or previous_terminal != _nearby_terminal
+			previous_terminal != _nearby_terminal
 			or previous_phone != _nearby_phone
 			or previous_switch != _nearby_switch
 			or previous_exit != _nearby_exit
@@ -595,11 +943,6 @@ func _nearest_actor(actors: Array[Area3D]) -> Area3D:
 
 
 func nearby_outcome() -> Dictionary:
-	if _nearby_door:
-		return {
-			"kind": "door",
-			"action": "open_door",
-		}
 	# The phone is picked up first, so leaving by the table under it never leaves it behind.
 	if _nearby_phone:
 		return {
@@ -658,7 +1001,7 @@ func interaction_outcome() -> Dictionary:
 	if _door_time >= 0.0:
 		return {
 			"kind": "door",
-			"action": "open_door",
+			"action": "enter_passage",
 			"interaction_active": true,
 			"progress": clampf(_door_time / DOOR_TRANSITION_SECONDS, 0.0, 1.0),
 		}
@@ -669,6 +1012,20 @@ func interaction_outcome() -> Dictionary:
 			"object": _exit_object,
 			"interaction_active": true,
 			"progress": clampf(_exit_time / EXIT_TRANSITION_SECONDS, 0.0, 1.0),
+		}
+	if _leaving_dream():
+		return {
+			"kind": "ending",
+			"action": "enter_passage",
+			"interaction_active": true,
+			"progress": clampf(_ending.ended / DreamEndingScript.DARK_SECONDS, 0.0, 1.0),
+		}
+	if _elevator_riding():
+		return {
+			"kind": "elevator",
+			"action": "ride_elevator",
+			"interaction_active": _elevator_holds_look(),
+			"progress": float(_elevator_ride().get("progress", 0.0)),
 		}
 	if _crt_focus_playing():
 		var focus: Dictionary = _chapter_stage.crt_focus()
@@ -700,8 +1057,8 @@ func interaction_outcome() -> Dictionary:
 
 func apply_interaction(intent: Dictionary) -> Dictionary:
 	var action := str(intent.get("action", "none"))
-	# Once the white door is opening, or the player is leaving by an exit, nothing turns it back.
-	if _door_time >= 0.0 or _exit_time >= 0.0:
+	# Once the player walks into the passage's light, leaves by an exit or rides the elevator, nothing turns it back.
+	if _door_time >= 0.0 or _exit_time >= 0.0 or _elevator_riding() or _leaving_dream():
 		return interaction_outcome()
 	# While the CRT focus cinematic plays, a click on a shown line is the only thing the player does.
 	if _crt_focus_playing():
@@ -710,12 +1067,15 @@ func apply_interaction(intent: Dictionary) -> Dictionary:
 		return interaction_outcome()
 	if action == "leave_by_exit":
 		if player != null and _chapter_stage != null:
-			_start_exit_transition(str(intent.get("object", "")))
+			if intent.get("object", "") == ChapterOneProgressScript.DOOR_EXIT and _chapter_stage.exit_elevator_boarded():
+				_start_ride(false)
+			else:
+				_start_exit_transition(str(intent.get("object", "")))
 		return interaction_outcome()
-	if action == "open_door":
-		if _nearby_door and player != null:
-			_nearby_door = false
-			_start_door_walk()
+	if action == "ride_elevator":
+		if player != null and _chapter_stage != null:
+			_start_ride(bool(intent.get("reveals_hidden_floor", false)))
+			ChapterOneStageScript.request_level(ChapterOneProgressScript.PHASE_BASEMENT)
 		return interaction_outcome()
 	if action == "enter_passage":
 		if player != null and _chapter_stage != null and _chapter_stage.has_door():
@@ -772,7 +1132,7 @@ func _drop_interaction(restore_gaze: bool) -> Dictionary:
 	clear_active_actor()
 	_interaction_active = false
 	if _terminal_active and _crt_screen() != null:
-		# The glass goes back to what the room idles it on (round five's recording), if it has anything.
+		# The glass goes back to what the room idles it on (round two's recording), if it has anything.
 		_crt_screen().clear_display()
 	_terminal_active = false
 	return {
@@ -916,16 +1276,125 @@ func _chapter_progress(deps: Dictionary) -> Dictionary:
 	return ChapterOneProgressScript.normalize(deps.get("chapter_one_progress"))
 
 
-## The chapter phase the deps ask a stage for, or empty for the tower street. The demo's end screen stands on the
-## passage it was reached through.
+## The chapter phase the deps ask a stage for, the dream for the passage out of the basement for good and for the demo's end
+## screen reached through it, or empty for the tower street.
 func _chapter_stage_phase(deps: Dictionary) -> String:
-	var stage_phase := ChapterOneProgressScript.phase_of(_chapter_progress(deps))
-	if stage_phase == ChapterOneProgressScript.PHASE_DEMO_END:
-		return ChapterOneProgressScript.PHASE_PASSAGE
+	var progress := _chapter_progress(deps)
+	var stage_phase := ChapterOneProgressScript.phase_of(progress)
+	if ChapterOneProgressScript.leads_past_basement(progress) or stage_phase == ChapterOneProgressScript.PHASE_DEMO_END:
+		return DREAM_STAGE
 	return "" if stage_phase == ChapterOneProgressScript.PHASE_TOWER else stage_phase
 
 
-func _build_chapter_stage(stage_phase: String, deps: Dictionary) -> void:
+func _start_ride(reveals_hidden_floor: bool) -> void:
+	_chapter_stage.start_elevator_ride(reveals_hidden_floor)
+	clear_nearby_targets()
+	nearby_targets_changed.emit()
+
+
+## Whether the elevator the player rides in can go on into that level: the round it stands in, or the dream.
+func _elevator_reaches(stage_phase: String, round_number: int) -> bool:
+	return stage_phase == DREAM_STAGE or ChapterOneStageScript.elevator_reaches(stage_phase, round_number)
+
+
+## Changes the stage round the riding elevator: the same car, with the player standing and looking in it as they were,
+## goes on into the next level.
+func _ride_into(stage_phase: String, deps: Dictionary) -> void:
+	var car: ElevatorCar = _chapter_stage.release_elevator()
+	var before := car.transform
+	var stood := player.position
+	var moved := player.velocity
+	var looked := Vector2(yaw, pitch)
+	if stage_phase == DREAM_STAGE:
+		_build_ending(car)
+	else:
+		_build_chapter_stage(stage_phase, deps, car)
+	var by := car.transform * before.affine_inverse()
+	player.position = by * stood
+	_walk_sway.carry(by)
+	player.velocity = by.basis * moved
+	yaw = wrapf(looked.x + rad_to_deg(by.basis.get_euler().y), -180.0, 180.0)
+	pitch = looked.y
+	player.rotation.y = deg_to_rad(yaw)
+	if _chapter_stage != null:
+		_chapter_stage.track_player(player.position)
+	view_carried.emit(by)
+
+
+## Stands the player at the beginning of the dream: the one the last round has ready, or a new one (a save made in it).
+## `arriving` is the elevator they ride in.
+func _build_ending(arriving: ElevatorCar = null) -> void:
+	var ending: DreamEnding = null
+	if _chapter_stage != null and is_instance_valid(_chapter_stage):
+		ending = _chapter_stage.release_ending()
+	_clear_ending()
+	_clear_crossing()
+	_clear_chapter_stage()
+	floor.visible = false
+	var ready_made := ending != null
+	if not ready_made:
+		ending = DreamEndingScript.new()
+		ending.name = "DreamEnding"
+	_host.add_child(ending)
+	if not ready_made:
+		ending.build()
+	ending.entered.connect(_on_dream_crossed)
+	ending.start(player, arriving)
+	ending.set_paused(_paused)
+	_footsteps.reset()
+	_ending = ending
+	_built_stage = DREAM_STAGE
+	_built_round = 0
+	clear_nearby_targets()
+	_drop_interaction(false)
+	_door_time = -1.0
+	_exit_time = -1.0
+	_last_safe_position = ending.start_position()
+	player.position = _last_safe_position
+	player.velocity = Vector3.ZERO
+	yaw = 0.0
+	pitch = 0.0
+
+
+## A run that was left on floor two, or on the way there, goes on in the elevator: its security camera sees the player in it
+## until they have walked out of it there. The level is read meanwhile. Who had not `arrived` yet takes the whole ride.
+func _go_on_to_floor_two(arrived: bool) -> void:
+	_clear_ending()
+	_clear_crossing()
+	_build_nothing(ChapterOneProgressScript.PHASE_FLOOR_TWO)
+	_drop_interaction(false)
+	_door_time = -1.0
+	_exit_time = -1.0
+	_make_crossing_ready()
+	if not _crossing.build():
+		push_error("Floor two cannot be reached: a file of the ride there is missing")
+		return
+	_rides_on = true
+	_crossing.go_on(arrived)
+	_stand_at(_crossing.place())
+
+
+## The title after the dream needs no world, nor does the main menu over a run left in the dream or on floor two: nothing is
+## built and nothing heard. What is left of a dream just walked goes by itself.
+func _build_nothing(stage_phase: String) -> void:
+	_clear_chapter_stage()
+	floor.visible = false
+	_built_stage = stage_phase
+	_built_round = 0
+	clear_nearby_targets()
+
+
+func _clear_ending() -> void:
+	if _ending != null and is_instance_valid(_ending):
+		if _ending.get_parent() != null:
+			_ending.get_parent().remove_child(_ending)
+		_ending.queue_free()
+	_ending = null
+
+
+func _build_chapter_stage(stage_phase: String, deps: Dictionary, arriving: ElevatorCar = null) -> void:
+	_clear_ending()
+	_clear_crossing()
 	_clear_chapter_stage()
 	floor.visible = false
 	var round_number := ChapterOneProgressScript.round_of(_chapter_progress(deps))
@@ -936,7 +1405,9 @@ func _build_chapter_stage(stage_phase: String, deps: Dictionary) -> void:
 	var phone_on_table := not bool(deps.get("phone_owned", true))
 	# Deps that do not say the round stands no NPC stand one, as every round did before #125.
 	var npc_stands := bool(deps.get("basement_npc_stands", true))
-	_chapter_stage.build(stage_phase, round_number, phone_on_table, npc_stands)
+	_chapter_stage.build(stage_phase, round_number, phone_on_table, npc_stands, arriving)
+	if bool(deps.get("in_run", true)):
+		_chapter_stage.prepare_ending()
 	_chapter_stage.decorate(int(deps.get("run_seed", 0)))
 	_sync_room_events(deps)
 	_chapter_stage.apply_room_state(deps.get("room_state", {}))
@@ -1088,12 +1559,26 @@ func _exit_view_position() -> Vector3:
 	return _exit_eye.lerp(_exit_focus, push)
 
 
-func _door_in_reach(deps: Dictionary) -> bool:
-	if not _chapter_stage.has_door() or not ChapterOneProgressScript.door_ready(_chapter_progress(deps)):
-		return false
-	var offset: Vector3 = _chapter_stage.door_position() - player.position
-	offset.y = 0.0
-	return offset.length() <= INTERACTION_DISTANCE
+## Where the ride of the elevator the player is in stands (`ElevatorCar.ride`), or empty when none plays.
+func _elevator_ride() -> Dictionary:
+	if _rides_on:
+		return {"progress": 0.0} if _crossing.riding() or _crossing.before_own_eyes() else {}
+	if in_dream():
+		return _ending.arrival_ride()
+	return _chapter_stage.elevator_ride() if _chapter_stage != null else {}
+
+
+func _elevator_riding() -> bool:
+	return not _elevator_ride().is_empty()
+
+
+func _elevator_sealed() -> bool:
+	return _chapter_stage != null and _chapter_stage.elevator_sealed()
+
+
+## The look is held on the place of the hidden floor's button.
+func _elevator_holds_look() -> bool:
+	return float(_elevator_ride().get("weight", 0.0)) > 0.0
 
 
 func _start_door_walk() -> void:
@@ -1103,12 +1588,11 @@ func _start_door_walk() -> void:
 	nearby_targets_changed.emit()
 
 
-## Swings the door and walks the player through it; when the walk ends the next ensure builds the next stage.
+## Walks the player into the passage's light; when the walk ends the next ensure builds the next stage.
 func _advance_door_opening(delta: float) -> void:
 	if _paused:
 		return
 	_door_time += maxf(delta, 0.0)
-	_chapter_stage.set_door_open_ratio(smoothstep(0.0, DOOR_SWING_SECONDS, _door_time))
 	var through: Vector3 = _chapter_stage.door_position() + DOOR_WALK_THROUGH
 	through.y = _door_from.y
 	var walk := smoothstep(0.0, DOOR_TRANSITION_SECONDS, _door_time)
@@ -1154,7 +1638,7 @@ func apply_palette(palette: Dictionary) -> void:
 
 func set_street_shown(shown: bool) -> void:
 	if floor != null and is_instance_valid(floor):
-		floor.visible = shown and _chapter_stage == null
+		floor.visible = shown and _chapter_stage == null and not in_dream() and not _rides_on
 	if _chapter_stage != null and is_instance_valid(_chapter_stage):
 		_chapter_stage.visible = shown
 	if player != null and is_instance_valid(player):
@@ -1168,12 +1652,21 @@ func pose() -> Dictionary:
 		"pitch": pitch,
 		"has_player": player != null,
 	}
+	# A look that something holds stays still: the shake is the walking player's own.
+	if _walk_sway.strength() > 0.0 and not _terminal_active and _exit_time < 0.0 and not _crt_focus_playing() and not _elevator_holds_look():
+		look_pose["sway_offset"] = _walk_sway.offset()
+		look_pose["sway_turn"] = _walk_sway.turn()
+		look_pose["sway_swing"] = _walk_sway.swing()
+	if in_dream():
+		look_pose.merge(_ending.view(Vector2(yaw, pitch)), true)
 	if _terminal_active and _crt_screen() != null:
 		look_pose["view_position"] = _terminal_view_position()
 	if _exit_time >= 0.0:
 		look_pose["view_position"] = _exit_view_position()
 	if _crt_focus_playing():
 		_lay_crt_focus_over(look_pose)
+	if _elevator_holds_look():
+		_lay_elevator_focus_over(look_pose)
 	return look_pose
 
 
@@ -1183,15 +1676,32 @@ func pose() -> Dictionary:
 func _lay_crt_focus_over(look_pose: Dictionary) -> void:
 	var focus: Dictionary = _chapter_stage.crt_focus()
 	var weight := float(focus.get("weight", 0.0))
-	var direction: Vector3 = (focus.get("target", Vector3.ZERO) as Vector3) - (player.position + Vector3(0.0, EYE_HEIGHT, 0.0))
-	if direction.length_squared() > 0.0001:
-		var to_yaw := rad_to_deg(atan2(-direction.x, -direction.z))
-		var to_pitch := rad_to_deg(asin(clampf(direction.normalized().y, -1.0, 1.0)))
-		look_pose["yaw"] = rad_to_deg(lerp_angle(deg_to_rad(yaw), deg_to_rad(to_yaw), weight))
-		look_pose["pitch"] = lerpf(pitch, to_pitch, weight)
+	_turn_pose_to(look_pose, player.position + Vector3(0.0, EYE_HEIGHT, 0.0), focus.get("target", Vector3.ZERO), weight)
 	look_pose["fov"] = lerpf(TERMINAL_VIEW_FOV, CRT_FOCUS_FOV, weight)
 	if bool(focus.get("isolated", false)):
 		look_pose["cull_mask"] = int(focus.get("layer", 0))
+
+
+## The elevator's ride takes the view in front of the panel and holds it on the hidden floor's place there; the player
+## and their own look stay where they are, so the view comes back to them.
+func _lay_elevator_focus_over(look_pose: Dictionary) -> void:
+	var ride := _elevator_ride()
+	var weight := float(ride.get("weight", 0.0))
+	var view: Vector3 = ride.get("view_position", Vector3.ZERO)
+	_turn_pose_to(look_pose, view, ride.get("target", Vector3.ZERO), weight)
+	look_pose["view_position"] = (player.position + Vector3(0.0, EYE_HEIGHT, 0.0)).lerp(view, weight)
+	look_pose["fov"] = lerpf(TERMINAL_VIEW_FOV, float(ride.get("fov", TERMINAL_VIEW_FOV)), weight)
+
+
+## Turns the pose's look from the player's own toward `target` as seen from `eye`, by `weight`.
+func _turn_pose_to(look_pose: Dictionary, eye: Vector3, target: Vector3, weight: float) -> void:
+	var direction := target - eye
+	if direction.length_squared() <= 0.0001:
+		return
+	var to_yaw := rad_to_deg(atan2(-direction.x, -direction.z))
+	var to_pitch := rad_to_deg(asin(clampf(direction.normalized().y, -1.0, 1.0)))
+	look_pose["yaw"] = rad_to_deg(lerp_angle(deg_to_rad(yaw), deg_to_rad(to_yaw), weight))
+	look_pose["pitch"] = lerpf(pitch, to_pitch, weight)
 
 
 func _crt_focus_playing() -> bool:
@@ -1201,12 +1711,16 @@ func _crt_focus_playing() -> bool:
 func restore_world_pose(world_data: Dictionary) -> void:
 	if world_data.is_empty() or player == null or floor == null:
 		return
+	# The dream is walked from its beginning: only the portal, which knows where it leads, puts the player into it. To floor
+	# two one comes by the elevator.
+	if _rides_on or in_dream() and not world_data.has("to_passage"):
+		return
 	var saved_position: Variant = world_data.get("player_position", Vector3.ZERO)
 	# A save made while the white door opened is already past the opening; its pose belongs to the old stage.
 	if _chapter_stage != null and saved_position is Vector3 and not _chapter_stage.contains_playable_position(saved_position):
 		return
 	if saved_position is Vector3:
-		_last_safe_position = _clamp_playable(saved_position, _safe_inset())
+		_last_safe_position = saved_position if in_dream() else _clamp_playable(saved_position, _safe_inset())
 		player.position = _last_safe_position
 		player.velocity = Vector3.ZERO
 	yaw = wrapf(float(world_data.get("yaw", 0.0)), -180.0, 180.0)
@@ -1214,9 +1728,9 @@ func restore_world_pose(world_data: Dictionary) -> void:
 
 
 func world_save_pose() -> Dictionary:
-	# Leaving by an exit the state is already past this stage (the next round, or the passage after the fifth): no
-	# pose of this stage belongs to it, so the next one starts at its own beginning.
-	if _exit_time >= 0.0:
+	# Leaving by an exit or the elevator the state is already past this stage (the next round, or the passage after the last): no
+	# pose of this stage belongs to it, so the next one starts at its own beginning. The dream and floor two always do.
+	if _exit_time >= 0.0 or _elevator_riding() or in_dream() or _rides_on:
 		return {}
 	var look_pose := pose()
 	return {
@@ -1227,7 +1741,7 @@ func world_save_pose() -> Dictionary:
 
 
 func update_authored_events(delta: float, camera_forward: Vector3) -> void:
-	if floor == null or player == null or _chapter_stage != null:
+	if floor == null or player == null or _chapter_stage != null or in_dream() or _rides_on:
 		return
 	floor.update_authored_events(delta, player.global_position, camera_forward)
 

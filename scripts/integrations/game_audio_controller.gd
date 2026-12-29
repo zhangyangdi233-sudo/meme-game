@@ -169,6 +169,12 @@ func sync_state(deps: Dictionary, immediate: bool = false) -> void:
 	phone_ambience.set_meta("target_volume_db", phone_target)
 	reality_ambience.set_meta("target_volume_db", reality_target)
 	pollution_ambience.set_meta("target_volume_db", pollution_target)
+	if bool(deps.get("world_silent", false)):
+		phone_target = -60.0
+		reality_target = -60.0
+		pollution_target = -60.0
+		for player in [phone_ambience, reality_ambience, pollution_ambience]:
+			player.set_meta("target_volume_db", -60.0)
 	for player in [phone_ambience, reality_ambience, pollution_ambience]:
 		player.set_meta("flashback_ducked", false)
 	if _audio_tween != null and _audio_tween.is_valid():

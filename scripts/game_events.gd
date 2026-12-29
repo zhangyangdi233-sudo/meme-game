@@ -22,6 +22,9 @@ const FLASHBACK_FINISHED := "flashback_finished"
 ## The knock at chapter one's white door played to its end. Payload: {}.
 const OPENING_KNOCK_FINISHED := "opening_knock_finished"
 
+## The player stepped into the elevator behind the opening's white door, clear of its doors. Payload: {}.
+const OPENING_ELEVATOR_BOARDED := "opening_elevator_boarded"
+
 ## The player walked out through the basement's open exit. Payload: {}.
 const BASEMENT_EXIT_CROSSED := "basement_exit_crossed"
 

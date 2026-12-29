@@ -1,6 +1,6 @@
 class_name HiddenItems
 extends RefCounted
-## The hidden items a run can carry (#130, #142 Q2): one per floor, the first of them Enoch, given by round four's NPC
+## The hidden items a run can carry (#130, #142 Q2): one per floor, the first of them Enoch, given by a basement round's NPC
 ## behind the door once helped. Each has a name and a one-line description per language; `provisional` marks wording
 ## the planner has not settled yet. Read-only content; the run keeps which ones it holds (`hidden_items`).
 

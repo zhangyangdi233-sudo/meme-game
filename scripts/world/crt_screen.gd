@@ -4,13 +4,15 @@ extends RefCounted
 ## is, which way it faces, and where a ray meets it as a 0..1 UV (top-left origin), from the mesh's own triangles.
 ## The VHS look on the glass is its own setting.
 ## What the glass shows: a signal covering it, else the terminal's display while the terminal has it, else what the room
-## idles it on (round five's recording); with nothing to idle on, the last display stays on the glass as it always did.
+## idles it on (round two's recording); with nothing to idle on, the last display stays on the glass as it always did.
 
 const SHADER := preload("res://shaders/crt_terminal.gdshader")
 ## A ray that meets no glass.
 const MISS := Vector2(-1, -1)
 
 var _mesh: MeshInstance3D
+## What lies over whatever the glass shows (dust, the lamps' reflections); none of it while somebody reads the display.
+var _film: Material
 var _triangles: Array[Dictionary] = []
 var _material: ShaderMaterial
 var _signal: StandardMaterial3D
@@ -27,6 +29,7 @@ func bind(mesh: MeshInstance3D) -> bool:
 	if _triangles.is_empty():
 		return false
 	_mesh = mesh
+	_film = mesh.material_overlay
 	return true
 
 
@@ -72,7 +75,7 @@ func clear_display() -> void:
 	_refresh()
 
 
-## What the glass shows while no display has it (round five's recording); null for nothing of the room's own.
+## What the glass shows while no display has it (round two's recording); null for nothing of the room's own.
 func set_idle_material(material: Material) -> void:
 	if material == _idle:
 		return
@@ -102,6 +105,7 @@ func _refresh() -> void:
 	elif not _displaying and _idle != null:
 		shown = _idle
 	_mesh.set_surface_override_material(0, shown)
+	_mesh.material_overlay = null if _displaying else _film
 
 
 ## Where a world-space ray meets the glass, as a UV with its origin at the top left; `MISS` when it does not.

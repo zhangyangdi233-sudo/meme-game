@@ -22,6 +22,7 @@ const KEY_UNIT_INDEX := "unit_index"
 const KEY_TILE_POSITIONS := "tile_positions"
 const KEY_UNIT := "unit"
 const KEY_RELEASE_GLOBAL := "release_global"
+const KEY_PLACE := "place"
 
 ## Main menu. Payload: {}.
 const START_GAME := "start_game"
@@ -79,6 +80,12 @@ const TERMINAL_EXIT_REQUESTED := "terminal_exit_requested"
 
 ## The F9 chapter debug panel (debug builds only). Payload: {KEY_INDEX: int}, the basement round to jump to.
 const CHAPTER_ROUND_JUMP_REQUESTED := "chapter_round_jump_requested"
+## The same panel's switch for the next elevator ride. Payload: {KEY_ALLOWED: bool}, whether it reveals the hidden floor.
+const HIDDEN_FLOOR_PREVIEW_TOGGLED := "hidden_floor_preview_toggled"
+## The same panel. No payload: into the dream, where the elevator to floor two is about to come.
+const DREAM_JUMP_REQUESTED := "dream_jump_requested"
+## The same panel on floor two. Payload: {KEY_PLACE: String}, the place there to stand at (`FloorTwoWay.PLACES`).
+const FLOOR_TWO_JUMP_REQUESTED := "floor_two_jump_requested"
 
 ## Social feed. Payload: {KEY_CHANNEL: String} for a channel tab, {KEY_SCREEN: String} for a page change,
 ## {KEY_POST_INDEX: int} for a card, {KEY_POST_ID: String} for a like, {KEY_AUTHOR_ID: String} for a follow,

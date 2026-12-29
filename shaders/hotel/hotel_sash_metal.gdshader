@@ -1,0 +1,127 @@
+shader_type spatial;
+render_mode cull_disabled, specular_occlusion_disabled;
+#include "res://shaders/hotel/hotel_surface.gdshaderinc"
+
+uniform sampler2D t_sash_metal : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D t_sash_marks : filter_linear_mipmap_anisotropic, repeat_disable;
+uniform sampler2D t_sash_metal_normal : filter_linear_mipmap_anisotropic, repeat_enable;
+varying vec4 a_uv_Atlas;
+
+#include "res://shaders/hotel_kinds/vertex_18.gdshaderinc"
+
+void fragment() {
+#ifdef CUT
+	cut_away(MODEL_MATRIX, INV_VIEW_MATRIX);
+#endif
+	vec3 w_pos = pattern_place(w_place);
+	vec3 w_n = normalize(w_normal) * (FRONT_FACING ? 1.0 : -1.0);
+	vec3 w_in = normalize(w_eye - w_place);
+#ifdef CUT_BACK
+	w_in *= FRONT_FACING ? 1.0 : 2.0;
+#endif
+	vec3 w_t = normalize(w_tangent);
+	vec3 w_b = normalize(w_side);
+	vec3 v1 = vec3(UV, 0.0) * vec3(0.78125, 6.25, 0.0);
+	vec2 v2 = v1.xy;
+	vec4 v3 = texture(t_sash_metal, up(v2));
+	float v4 = v3.rgb.x * 0.14;
+	float v5 = 0.93 + v4;
+	vec2 v6 = vec3(a_uv_Atlas.xy, 0.0).xy;
+	vec4 v7 = inside(texture(t_sash_marks, up(v6)), v6);
+	float v8 = v7.rgb.x * 0.12;
+	float v9 = 1.0 - v8;
+	float v10 = v5 * v9;
+	float v11 = v7.rgb.y * 0.85;
+	float v12 = v7.rgb.z * 0.3;
+	float v13 = clamp(v11 + v12, 0.0, 1.0);
+	float v14 = 1.0 - v13;
+	float v15 = v10 * v14;
+	float v16 = v15 * 0.42;
+	vec3 v17 = vec3(0.775, 0.775, 0.765) * v16;
+	vec3 v18 = v17;
+	float v19 = v3.rgb.y * 0.13;
+	float v20 = 0.29 + v19;
+	float v21 = v7.rgb.x * 0.075;
+	float v22 = v20 - v21;
+	float v23 = v7.rgb.z * 0.12;
+	float v24 = v22 + v23;
+	float v25 = max(v24, 0.28);
+	float v26 = v25 + 0.0;
+	vec2 v27 = v1.xy;
+	vec4 v28 = texture(t_sash_metal_normal, up(v27));
+	vec3 v29 = mapped_normal(v28.rgb, 1.0, w_t, w_b, w_n);
+	float v30 = v15 * 0.18;
+	vec3 v31 = vec3(0.775, 0.775, 0.765) * v30;
+	vec3 v32 = v31;
+	float v33 = v25 + 0.0;
+	vec3 v34 = cross(v29, w_t);
+	vec3 v35 = unit(v34);
+	vec3 v36 = v35 * 0.17;
+	vec3 v37 = v29 + v36;
+	vec3 v38 = unit(v37);
+	float v39 = grey(v18);
+	float v40 = grey(v32);
+	float v41 = 0.0 + 1.0 * v39;
+	float v42 = 0.0 + 1.0 * v40;
+	float v43 = v42 / max(v41 + v42, 1e-5);
+	vec3 v44 = unit(mix(v29, v38, v43));
+	vec3 v45 = v18 + v32;
+	float v46 = (1.0 * v39 + 1.0 * v40) / max(v39 + v40, 1e-5);
+	float v47 = mix(v26, v33, v43);
+	float v48 = max(0.0, 0.0);
+	vec3 v49 = vec3(0.0) + vec3(0.0);
+	vec3 v50 = vec3(0.0) + vec3(0.0);
+	float v51 = v15 * 0.18;
+	vec3 v52 = vec3(0.775, 0.775, 0.765) * v51;
+	vec3 v53 = v52;
+	float v54 = v25 + 0.0;
+	vec3 v55 = v35 * -0.17;
+	vec3 v56 = v29 + v55;
+	vec3 v57 = unit(v56);
+	float v58 = grey(v45);
+	float v59 = grey(v53);
+	float v60 = v48 + v46 * v58;
+	float v61 = 0.0 + 1.0 * v59;
+	float v62 = v61 / max(v60 + v61, 1e-5);
+	vec3 v63 = unit(mix(v44, v57, v62));
+	vec3 v64 = v45 + v53;
+	float v65 = (v46 * v58 + 1.0 * v59) / max(v58 + v59, 1e-5);
+	float v66 = mix(v47, v54, v62);
+	float v67 = max(v48, 0.0);
+	vec3 v68 = v49 + vec3(0.0);
+	vec3 v69 = v50 + vec3(0.0);
+	float v70 = v15 * 0.12;
+	vec3 v71 = vec3(0.775, 0.775, 0.765) * v70;
+	vec3 v72 = v71;
+	float v73 = v25 + 0.25;
+	float v74 = grey(v64);
+	float v75 = grey(v72);
+	float v76 = v67 + v65 * v74;
+	float v77 = 0.0 + 1.0 * v75;
+	float v78 = v77 / max(v76 + v77, 1e-5);
+	vec3 v79 = unit(mix(v63, v29, v78));
+	vec3 v80 = v64 + v72;
+	float v81 = (v65 * v74 + 1.0 * v75) / max(v74 + v75, 1e-5);
+	float v82 = mix(v66, v73, v78);
+	float v83 = max(v67, 0.0);
+	vec3 v84 = v68 + vec3(0.0);
+	vec3 v85 = v69 + vec3(0.0);
+	float v86 = v15 * 0.1;
+	vec3 v87 = vec3(0.775, 0.775, 0.765) * v86;
+	vec3 v88 = vec3(0.3, 0.284, 0.255) * v13;
+	vec3 v89 = v87 + v88;
+	float v90 = grey(v80);
+	float v91 = grey(v89);
+	float v92 = v83 + v81 * v90;
+	float v93 = 0.0 + 0.0 * v91;
+	float v94 = v93 / max(v92 + v93, 1e-5);
+	vec3 v95 = unit(mix(v79, v29, v94));
+	vec3 v96 = v80 + v89;
+	float v97 = (v81 * v90 + 0.0 * v91) / max(v90 + v91, 1e-5);
+	float v98 = mix(v82, 1.0, v94);
+	float v99 = max(v83, 0.0);
+	vec3 v100 = v84 + vec3(0.0);
+	vec3 v101 = v85 + vec3(0.0);
+	s_f0 = v99;
+	s_lit = finish_surface(v96, v97, v98, v99, v95, v100, v101, w_n, w_in, MODEL_MATRIX, VIEW_MATRIX, ALBEDO, METALLIC, ROUGHNESS, SPECULAR, NORMAL, EMISSION);
+}

@@ -20,15 +20,6 @@ var _grab_offset := Vector2.ZERO
 var _press_global := Vector2.ZERO
 
 
-func configure_tile(unit: String) -> void:
-	unit_text = unit
-	text = unit
-	focus_mode = Control.FOCUS_NONE
-	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	set_meta("skip_localization", true)
-	set_meta("canvas_word_tile", true)
-
-
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		var button_event := event as InputEventMouseButton

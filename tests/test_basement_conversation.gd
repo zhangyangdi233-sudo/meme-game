@@ -2,7 +2,7 @@ extends SceneTree
 ## The basement NPC conversation is one fixed route: no choices, the player types the authored line one unit per key,
 ## the NPC's reply follows, and the last reply ends it. In a room that declares the `delivery` escape, finishing it with
 ## this round's post delivers the round and opens the exit; without one the NPC sends the player back to the computer.
-## Since #127 no authored round stands an NPC, so the rooms here are the fixture of rounds two to five standing theirs,
+## Since #127 no authored round stands an NPC, so the rooms here are the fixture whose rounds from the second on stand theirs,
 ## kept for the NPC behind the door (#129). Pollution garbles the typed line but never interrupts.
 
 const Harness = preload("res://tests/harness/minimal_game_harness.gd")
@@ -10,7 +10,7 @@ const ProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
 const ContentScript = preload("res://scripts/narrative/language_corruption_content.gd")
 const StateScript = preload("res://scripts/meme_game_state.gd")
 
-const BASEMENT_NPC_LABELS := ["护灯人", "迟到者", "回声住户", "抄写员", "无名信徒"]
+const BASEMENT_NPC_LABELS := ["护灯人", "迟到者", "抄写员"]
 const STANDING_NPC_ROOMS := "res://tests/fixtures/rooms_standing_npc.json"
 
 var _failures: Array[String] = []
@@ -153,10 +153,10 @@ func test_a_save_comes_back_on_the_same_round_and_delivery() -> void:
 	_assert_true(restored.load_save_data(game.to_save_data()), "a basement save should load")
 	_assert_eq(ProgressScript.round_of(restored.chapter_one_progress), 3, "loading should come back on round three")
 	_assert_true(ProgressScript.exit_open(restored.chapter_one_progress), "loading should keep the delivered round's exit open")
-	var undelivered: MemeGameState = _basement_game(4)
+	var undelivered: MemeGameState = _basement_game(2)
 	var restored_undelivered := _state()
 	restored_undelivered.load_save_data(undelivered.to_save_data())
-	_assert_eq(ProgressScript.round_of(restored_undelivered.chapter_one_progress), 4, "an undelivered round should come back too")
+	_assert_eq(ProgressScript.round_of(restored_undelivered.chapter_one_progress), 2, "an undelivered round should come back too")
 	_assert_true(not ProgressScript.exit_open(restored_undelivered.chapter_one_progress), "an undelivered round's exit should stay shut after loading")
 
 
@@ -169,12 +169,12 @@ func test_leaving_through_the_open_exit_starts_the_next_round() -> void:
 	game.end_typed_reality_conversation()
 	_assert_true(game.leave_basement_round("door"), "the open exit should be left through")
 	_assert_eq(ProgressScript.round_of(game.chapter_one_progress), 3, "leaving should start round three")
-	game.jump_to_basement_round(5)
+	game.jump_to_basement_round(ProgressScript.BASEMENT_ROUND_COUNT)
 	_post(game)
 	_start(game)
 	_finish_conversation(game)
-	_assert_true(game.leave_basement_round("door"), "the fifth round's open exit should be left through")
-	_assert_eq(str(game.chapter_one_progress.get("phase")), ProgressScript.PHASE_PASSAGE, "the fifth exit should lead to the white door passage")
+	_assert_true(game.leave_basement_round("door"), "the last round's open exit should be left through")
+	_assert_eq(str(game.chapter_one_progress.get("phase")), ProgressScript.PHASE_PASSAGE, "the last exit should lead to the passage")
 	_assert_true(game.cross_passage(), "the passage should be crossed once")
 	_assert_true(not game.cross_passage(), "the passage should not be crossed twice")
 	_assert_eq(str(game.chapter_one_progress.get("phase")), ProgressScript.PHASE_DEMO_END, "the passage should reach the demo's end")
@@ -185,7 +185,7 @@ func test_basement_posts_do_not_move_the_tower_floor() -> void:
 	game.pollution = 40
 	_post(game)
 	_assert_eq(game.tower_floor, 1, "a basement post should not climb the tower")
-	game.jump_to_basement_round(5)
+	game.jump_to_basement_round(ProgressScript.BASEMENT_ROUND_COUNT)
 	_post(game)
 	_start(game)
 	_finish_conversation(game)
@@ -194,9 +194,9 @@ func test_basement_posts_do_not_move_the_tower_floor() -> void:
 
 
 func test_the_typed_line_is_in_the_conversations_language() -> void:
-	# Round four's speaker, the one the authored rooms stand behind the taped door.
-	var game: MemeGameState = _basement_game(4)
-	_assert_true(_start(game), "round four's conversation should start")
+	# The last round's speaker, the one the authored rooms stand behind the taped door.
+	var game: MemeGameState = _basement_game(ProgressScript.BASEMENT_ROUND_COUNT)
+	_assert_true(_start(game), "the last round's conversation should start")
 	_assert_eq(game.get_typed_reality_unrevealed_suffix(), "从第一行重数。你念，我记。", "the source line should wait before the host names the language")
 	game.configure_conversation_locale("ja")
 	_assert_eq(game.get_typed_reality_unrevealed_suffix(), "一行目から数え直そう。君が読んで、わたしが書く。", "the line to type should be Japanese in a Japanese talk")
@@ -204,7 +204,7 @@ func test_the_typed_line_is_in_the_conversations_language() -> void:
 	_type_turn(game)
 	_assert_true(game.continue_typed_reality_conversation(), "the talk should go on to its second turn")
 	_assert_eq(game.get_typed_reality_unrevealed_suffix(), "「さっき」と書いて。正確な時間は足さないで。", "the next line to type should be Japanese as well")
-	var english: MemeGameState = _basement_game(4)
+	var english: MemeGameState = _basement_game(ProgressScript.BASEMENT_ROUND_COUNT)
 	_start(english)
 	english.configure_conversation_locale("en")
 	_assert_eq(english.get_typed_reality_unrevealed_suffix(), "Count again from the first line. You read, I'll write it down.", "the line to type should be English in an English talk")

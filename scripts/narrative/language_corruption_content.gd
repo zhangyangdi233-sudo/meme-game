@@ -651,15 +651,14 @@ static func get_followups_for_archetype(archetype_index: int) -> Dictionary:
 	return entry.duplicate(true)
 
 
-## The five basement rounds' NPCs, in order: the old first floor's lamp keeper, then its four pedestrians. Each route
+## The basement rounds' NPCs, in order: the old first floor's lamp keeper, then two of its pedestrians. None of them is
+## in the demo (planner, 2026-12-17); a room stands its own again with `delivery` or `door_npc`. Each route
 ## reuses that NPC's first-floor lines; the player's line is the key resident's right answer or the pedestrian's first
 ## reply.
 const BASEMENT_ROUND_SPEAKERS := [
 	{"key_npc_floor": 1},
 	{"street_floor": 1, "npc_index": 0},
-	{"street_floor": 1, "npc_index": 1},
 	{"street_floor": 1, "npc_index": 2},
-	{"street_floor": 1, "npc_index": 3},
 ]
 
 
@@ -715,10 +714,6 @@ static func get_authored_critical_corruptions() -> Array:
 
 static func get_protected_texts() -> Array:
 	return PROTECTED_TEXTS.duplicate()
-
-
-static func get_protected_punctuation() -> Array:
-	return PROTECTED_PUNCTUATION.duplicate()
 
 
 static func get_player_choice_fragments_for_floor(floor_number: int) -> Array:

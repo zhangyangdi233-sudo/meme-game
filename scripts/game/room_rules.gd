@@ -95,9 +95,17 @@ static func stands_npc(room: Dictionary) -> bool:
 
 
 ## Whether the room puts someone behind the sealed door to talk to with no way out in their help (`"door_npc": true`):
-## the planner's 2026-11-20 request brought round four's talk back after the bang without making its exit hang on it.
+## the planner's 2026-11-20 request brought the last round's talk back after the bang without making its exit hang on it,
+## and on 2026-12-17 the planner took it out of the demo, so no authored room says so now.
 static func door_npc(room: Dictionary) -> bool:
 	var flag: Variant = room.get("door_npc", false)
+	return flag is bool and flag
+
+
+## Whether the X-ray works in the room (`"xray": true`): its tint, the see-through exits and the portal its hand frame
+## opens. The planner's cut to three rounds (2026-12-17) keeps it to round two.
+static func xray_works(room: Dictionary) -> bool:
+	var flag: Variant = room.get("xray", false)
 	return flag is bool and flag
 
 

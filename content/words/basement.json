@@ -1,0 +1,135 @@
+{
+	"_": "Floor one. The narrator's own lines about the things of the basement, by round (`when`). `robbed` is what he says once the thing's name was taken from him.",
+	"lines": {
+		"red_post": [
+			{"zh": "那/不/是/给/你/的/。/放回去/。", "ja": "それ/は/あなた/の/では/ない/。/戻して/。", "en": "That/is/not/for/you/./Put/it/back/."}
+		],
+		"door": [
+			{"when": {"round": 1},
+				"zh": "这扇/{name}/不/是/出口/。", "ja": "この/{name}/は/出口/では/ない/。", "en": "This/{name}/is/not/an/exit/.",
+				"robbed": {"zh": "这扇/……/推/一下/就/好/的/……/不/是/出口/。", "ja": "この/……/押せば/いい/……/出口/では/ない/。", "en": "This/…/thing/you/push/…/is/not/an/exit/."}},
+			{"when": {"round": 2},
+				"zh": "这扇/{name}/早就/封死/了/。/出口/在/别的/地方/。", "ja": "この/{name}/は/ずっと前に/塞がれた/。/出口/は/ほか/。", "en": "This/{name}/was/sealed/long/ago/./The/exit/is/elsewhere/."},
+			{"when": {"round": 3},
+				"zh": "这扇/{name}/后面/有/电梯/。/我/不该/告诉/你/。", "ja": "この/{name}/の/後ろ/に/エレベーター/が/ある/。/言う/べき/では/なかった/。", "en": "Behind/this/{name}/there is/an/elevator/./I/should/keep/that/to/myself/."}
+		],
+		"stairs": [
+			{"when": {"round": 1},
+				"zh": "{name}/是/你/下来/的/地方/。/别/回去/。", "ja": "{name}/は/あなた/が/来た/ところ/。/帰る/な/。", "en": "The/{name}/you/came/by/./Do/not/go back/.",
+				"robbed": {"zh": "一级/一级/的/……/你/刚/踩过/的/。/别/回去/。", "ja": "一段/一段/の/……/さっき/踏んだ/……/。", "en": "One/…/after/another/…/you/stepped/on/them/."}},
+			{"zh": "{name}/少/了/一/级/。/我/数过/。", "ja": "{name}/が/一段/足りない/。/数えた/。", "en": "The/{name}/lost/a/step/./I/counted/."}
+		],
+		"chair": [
+			{"when": {"round": 1},
+				"zh": "{name}/是/空的/。/一直/有人/坐/。", "ja": "{name}/は/空っぽ/。/ずっと/誰/か/座っている/。", "en": "The/{name}/is/empty/./Someone/always/sits/there/.",
+				"robbed": {"zh": "坐/的/……/那个/……/是/空的/。", "ja": "座る/……/それ/は/……/空っぽ/。", "en": "The/thing/one/sits/on/…/it/is/empty/."}},
+			{"when": {"round": 2},
+				"zh": "{name}/往/电视/那边/挪/过/。/不是/我/。", "ja": "{name}/が/テレビ/の/ほう/へ/ずれた/。/私/じゃない/。", "en": "The/{name}/slid/toward/the/TV/./It/was/not/me/."},
+			{"when": {"round": 3},
+				"zh": "{name}/在/等/人/。/我/也/是/。", "ja": "{name}/は/人/を/待っている/。/私/も/だ/。", "en": "The/{name}/waits/for/someone/./So/do/I/."}
+		],
+		"table": [
+			{"when": {"round": 1},
+				"zh": "{name}/上/的/东西/都/不是/你/的/。/除了/字/。", "ja": "{name}/の/上/の/もの/は/あなた/の/じゃない/。/字/だけ/。", "en": "Nothing/on/the/{name}/is/yours/./Except/the/words/.",
+				"robbed": {"zh": "放/东西/的/……/四条/腿/的/……/那个/。", "ja": "もの/を/置く/……/四本足/の/……/それ/。", "en": "The/…/with/four/legs/…/that/one/."}},
+			{"zh": "{name}/又/低/了/一点/。/我/量过/。", "ja": "{name}/が/また/低い/。/測った/。", "en": "The/{name}/is/low/again/./I/measured/."}
+		],
+		"clock": [
+			{"when": {"round": 1},
+				"zh": "{name}/早就/不/走/了/。/可是/你/听/。", "ja": "{name}/は/もう/動か/ない/。/でも/聞いて/。", "en": "The/{name}/does/not/move/./But/listen/.",
+				"robbed": {"zh": "看/几点/的/……/那个/……/不/走/了/。", "ja": "何時/か/見る/……/それ/は/……/動か/ない/。", "en": "The/thing/that/tells/the/hour/…/does/not/move/."}},
+			{"when": {"round": 2},
+				"zh": "只剩/一半/的/{name}/。/另一半/找/出口/去/了/。", "ja": "半分/だけ/の/{name}/。/残り/は/出口/を/探し/に/行った/。", "en": "Half/a/{name}/./The/other/half/went/to/find/the/exit/."},
+			{"when": {"round": 3},
+				"zh": "{name}/都/指着/出口/。/我/看/不/懂/。", "ja": "{name}/は/全部/、/出口/を/指している/。/私/に/は/読めない/。", "en": "Every/{name}/points/at/the/exit/./I/cannot/read/them/."}
+		],
+		"lamp": [
+			{"when": {"round": 1},
+				"zh": "{name}/亮着/，/我/才/找得到/你/。", "ja": "{name}/が/ついている/から/、/あなた/が/見える/。", "en": "The/{name}/is/lit/,/so/I/can/find/you/.",
+				"robbed": {"zh": "头/上/会/亮/的/……/那个/。", "ja": "頭/の/上/の/……/光る/……/それ/。", "en": "The/…/over/your/head/…/it/is/lit/."}},
+			{"when": {"round": 2},
+				"zh": "{name}/不/会/自己/灭/。/除非/我/说/。", "ja": "{name}/は/勝手に/暗く/なら/ない/。/私/が/言わない/かぎり/。", "en": "The/{name}/will/not/go/dark/./Unless/I/say/so/."},
+			{"when": {"round": 3},
+				"zh": "{name}/快/坏/了/。/我/也/是/。", "ja": "{name}/は/もうすぐ/壊れた/に/なる/。/私/も/。", "en": "The/{name}/is/nearly/dead/./So/am/I/."}
+		],
+		"tv": [
+			{"zh": "{name}/开着/。/字/是/从/里面/掉/出来/的/。", "ja": "{name}/が/ついている/。/字/は/その/中/から/落ちる/。", "en": "The/{name}/is/on/./Words/fall/from/inside/.",
+				"robbed": {"zh": "会/亮/的/……/盒子/。/字/是/从/里面/掉/出来/的/。", "ja": "光る/……/箱/。/字/は/その/中/から/落ちる/。", "en": "The/box/that/glows/./Words/fall/from/inside/."}}
+		],
+		"picture": [
+			{"when": {"round": 1},
+				"zh": "{name}/里/的/人/走了/。/名字/留在/下面/。", "ja": "{name}/の/人/は/去った/。/名前/だけ/が/下/に/残った/。", "en": "The/person/in/the/{name}/left/./The/name/stayed/.",
+				"robbed": {"zh": "挂着/的/……/里面/的/人/走了/。", "ja": "掛けてある/……/中/の/人/は/去った/。", "en": "It/hangs/there/…/the/person/left/."}},
+			{"zh": "{name}/在/看/你/。/别/看/回去/。", "ja": "{name}/が/見ている/。/見返さ/ない/で/。", "en": "The/{name}/is/watching/you/./Do/not/look/back/."}
+		],
+		"photo": [
+			{"zh": "{name}/是/旧的/。/里面/的/房间/还/亮着/。", "ja": "{name}/は/古い/。/中/の/部屋/は/まだ/明るい/。", "en": "The/{name}/is/old/./Its/room/is/still/bright/."}
+		],
+		"switch": [
+			{"zh": "{name}/在/这里/。/开/还是/关/，/听/我/的/。", "ja": "{name}/は/ここ/。/開く/か/閉じる/か/、/私/が/決める/。", "en": "The/{name}/is/here/./On/or/off/,/I/decide/."}
+		],
+		"cup": [
+			{"zh": "{name}/还/热/。/可是/这里/没有/人/。", "ja": "{name}/は/まだ/熱い/。/でも/ここ/に/人/は/いない/。", "en": "The/{name}/is/still/warm/./But/there is/no/person/here/."}
+		],
+		"ledger": [
+			{"when": {"round": 1},
+				"zh": "这本/{name}/是/给/孩子/看/的/。/先/从/门/学起/。", "ja": "この/{name}/は/子ども/の/もの/。/まず/ドア/から/。", "en": "This/{name}/is/for/children/./Begin/with/the/door/."},
+			{"when": {"round": 2},
+				"zh": "我/就/在/这本/{name}/里/。/别/往后/翻/。", "ja": "私/は/この/{name}/の/中/に/いる/。/めくる/な/。", "en": "I/am/in/this/{name}/./Do/not/turn/the/page/."},
+			{"when": {"round": 3},
+				"zh": "名字/都/在/这本/{name}/里/。/你/的/也/在/。", "ja": "名前/は/全部/この/{name}/に/ある/。/あなた/の/も/。", "en": "All/the/names/are/in/this/{name}/./Yours/too/."}
+		],
+		"leaf": [
+			{"when": {"round": 1},
+				"zh": "这张/{name}/不/是/你/的/。/是/我/写/的/。", "ja": "この/{name}/は/あなた/の/じゃない/。/書いた/の/は/私/。", "en": "This/{name}/is/not/yours/./I/wrote/it/."},
+			{"when": {"round": 2},
+				"zh": "医生/走了/。/{name}/还/在/自己/写/。", "ja": "医者/は/去った/。/{name}/は/まだ/自分/で/書いて/いる/。", "en": "The/doctor/left/./The/{name}/goes/on/writing/."},
+			{"when": {"round": 3},
+				"zh": "{name}/上/没有/名字/。/你/想/写/谁/？", "ja": "{name}/に/名前/が/ない/。/誰/を/書く/？", "en": "No/name/on/this/{name}/./Whose/will/you/write/?"}
+		],
+		"news": [
+			{"when": {"round": 1},
+				"zh": "{name}/是/昨天/的/。/昨天/我/也/说过/。", "ja": "{name}/は/昨日/の/。/昨日/も/私/は/言った/。", "en": "The/{name}/is/from/yesterday/./I/said/all/this/then/."},
+			{"when": {"round": 2},
+				"zh": "{name}/上/写/的/都/是/真的/。/因为/我/念/过/。", "ja": "{name}/に/ある/の/は/全部/本当/。/私/が/読んだ/から/。", "en": "The/{name}/is/all/true/./I/read/it/aloud/."},
+			{"when": {"round": 3},
+				"zh": "还是/昨天/的/{name}/。/字/少/了/几个/。", "ja": "また/昨日/の/{name}/。/字/が/少し/減った/。", "en": "Yesterday/again/on/the/{name}/./A/few/words/are/missing/."}
+		],
+		"pills": [
+			{"zh": "{name}/吃/完/了/。/声音/还/在/。", "ja": "{name}/は/飲み/きった/。/声/は/まだ/ある/。", "en": "The/{name}/is/all/gone/./The/voice/is/still/here/."}
+		],
+		"pencil": [
+			{"zh": "{name}/写/不/出来/了/。/用/捡来/的/字/吧/。", "ja": "{name}/は/もう/書け/ない/。/拾った/字/を/使え/。", "en": "The/{name}/writes/no/more/./Use/the/words/you/found/."}
+		],
+		"blank_book": [
+			{"zh": "{name}/是/空的/。/字/都/在/你/那里/。", "ja": "{name}/は/空っぽ/。/字/は/全部/あなた/が/持っている/。", "en": "The/{name}/is/empty/./You/have/all/the/words/."}
+		],
+		"room": [
+			{"when": {"round": 1},
+				"zh": "这个/{name}/没有/窗/。/我/检查/过/，/一切/正常/。", "ja": "この/{name}/に/窓/は/ない/。/調べた/。/すべて/正常/。", "en": "This/{name}/has no/window/./I/checked/./Everything/is/normal/."},
+			{"when": {"round": 2},
+				"zh": "{name}/比/刚才/小/。/你/没/发现/？", "ja": "{name}/が/さっき/より/小さい/。/気づか/ない/？", "en": "The/{name}/is/smaller/than/before/./Did/you/notice/?"},
+			{"when": {"round": 3},
+				"zh": "{name}/在/听/。/小声/一点/。", "ja": "{name}/が/聞いて/いる/。/小声/で/。", "en": "The/{name}/listens/./Lower/your/voice/."}
+		]
+	},
+	"says": {
+		"begin": [
+			{"when": {"round": 1}, "about": "door",
+				"zh": "你/在/找/门/？/那扇/门/不/是/出口/。", "ja": "ドア/を/探している/？/あの/ドア/は/出口/では/ない/。", "en": "Looking/for/the/door/?/That/door/is/not/an/exit/."},
+			{"when": {"round": 2},
+				"zh": "又/是/你/。/这次/我/少/说/几/个/字/。", "ja": "また/あなた/だ/。/今度/は/字/を/減らす/。", "en": "It/is/you/again/./This/time/I/use/fewer/words/."},
+			{"when": {"round": 3},
+				"zh": "你/要是/出去/了/，/我/跟/谁/说话/？", "ja": "あなた/が/出る/と/、/私/は/誰/と/話す/？", "en": "If/you/get out/,/who/do/I/talk/to/?"}
+		],
+		"read": [
+			{"zh": "看/完/了/？/放/回/原处/。", "ja": "読んだ/？/元/に/戻して/。", "en": "Finished/?/Put/it/back/."}
+		],
+		"read_torn": [
+			{"zh": "你/撕/我/的/东西/。/我/数过/的/。", "ja": "私/の/もの/を/破った/。/数えて/いる/から/。", "en": "You/tear/my/things/./I/keep/count/."}
+		],
+		"fished": [
+			{"zh": "手/别/伸/太/深/。/里面/有人/。", "ja": "手/を/深く/入れ/ない/で/。/中/に/誰/か/いる/。", "en": "Not/so/deep/with/your/hand/./Someone/is/inside/."}
+		]
+	}
+}

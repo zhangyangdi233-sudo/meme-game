@@ -6,7 +6,7 @@ extends Node
 ## rules are one copy. Which app shows is this screen's own view. Its tabs and its exit raise their intents.
 ## Above the apps the round's narrator (`BasementGuide`) says what to do next, read from the models while shown.
 ## The pointer arrives as a UV on the glass; the panel turns it into a point on its display.
-## In round one, until its exit is open, the old version's locked lesson (`CrtLesson`, planner 2026-11-16) lies over
+## In round one, until the player who opened its exit here has left the screen, the old version's locked lesson (`CrtLesson`, planner 2026-11-16) lies over
 ## the apps on this display (`CrtLessonOverlay`): only its highlighted controls and the exit can be used, and an
 ## intent raised while this display dispatches the pointer is checked against its step (`allows_intent`), so the
 ## phone, which raises the same intents, stays unrestricted. The narrator's line hides while the lesson shows.
@@ -59,6 +59,8 @@ var _lesson_overlay: CrtLessonOverlayScript
 ## The lesson's step shown now (empty when none), the feed card it lights and whether this display is dispatching
 ## the pointer (an intent raised meanwhile came from this terminal).
 var _lesson_step := ""
+## The lesson's post was made on this screen and the player has not left it since.
+var _lesson_posted_here := false
 ## The sentence the lesson last took a stray word out of.
 var _lesson_stray_tried: Array = []
 var _lesson_card: Control
@@ -159,6 +161,7 @@ func set_shown(shown: bool) -> void:
 		_guide_watch.stop()
 		_release_pointer()
 		_end_lesson()
+		_lesson_posted_here = false
 	_show_app()
 	if shown:
 		_refresh_lesson()
@@ -185,6 +188,19 @@ func push_pointer(event: InputEventMouse, uv: Vector2) -> void:
 		else:
 			_held_buttons.erase(button.button_index)
 	_send(event, uv * Vector2(DISPLAY_SIZE))
+
+
+## A trackpad's two-finger scroll that reached the CRT, at `uv` on its glass: macOS sends it as a pan, not as wheel
+## buttons, so it is pushed on its own and scrolls what is under it (the feed, an open post) as the wheel does.
+## Off the glass it does nothing.
+func push_pan(event: InputEventPanGesture, uv: Vector2) -> void:
+	if not _shown or event == null or uv == CrtScreen.MISS:
+		return
+	var forwarded := event.duplicate() as InputEventPanGesture
+	forwarded.position = uv * Vector2(DISPLAY_SIZE)
+	_dispatching = true
+	_viewport.push_input(forwarded, true)
+	_dispatching = false
 
 
 func _send(event: InputEventMouse, point: Vector2) -> void:
@@ -306,6 +322,8 @@ func _process(_delta: float) -> void:
 func _refresh_lesson() -> void:
 	if _lesson_overlay == null:
 		return
+	if not _lesson_step.is_empty() and ChapterOneProgressScript.exit_open(_guide_read(PropertyKeysScript.CHAPTER_ONE_PROGRESS, {})):
+		_lesson_posted_here = true
 	var current := _current_lesson_step()
 	if current.is_empty():
 		_end_lesson()
@@ -376,7 +394,7 @@ func _current_lesson_step() -> String:
 	if ChapterOneProgressScript.round_of(progress) != CrtLessonScript.ROUND:
 		return ""
 	var context := _lesson_context()
-	return CrtLessonScript.step(progress, context["teaching"], context["held"], context["sentence"], context["offered"], _app == "notebook")
+	return CrtLessonScript.step(progress, context["teaching"], context["held"], context["sentence"], context["offered"], _app == "notebook", _lesson_posted_here)
 
 
 ## What the lesson reads from the models and this display: its words, those held and missing, the sentence, the open

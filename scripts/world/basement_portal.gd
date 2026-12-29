@@ -8,10 +8,11 @@ extends Node3D
 ## passage. A fixed portal stays until another frame is fixed.
 ## A portal that is used up (the run has gone through one) still fixes, but as a flat print of the white door pasted on
 ## the room: nobody walks into it.
-## The other world is the opening's model in a viewport with a world of its own; its camera follows the player's through
-## a fixed mapping that puts the fixing player at the passage's own start, so the picture does not jump when the stage
-## changes to the passage.
+## The other world is the opening's model, or the ending the owner gives, in a viewport with a world of its own; its
+## camera follows the player's through a fixed mapping that puts the fixing player at the passage's own start, so the
+## picture does not jump when the stage changes to the passage.
 
+const Pace = preload("res://scripts/world/steady_pace.gd")
 const SHADER := preload("res://shaders/portal_window.gdshader")
 const OTHER_WORLD_PATH := "res://assets/chapter1/Opening_WhiteDoor_v2.glb"
 ## How far in front of the fixing eye the other world begins, unless a wall stands nearer (`fix`).
@@ -47,18 +48,23 @@ var _to_other := Transform3D.IDENTITY
 var _other_start := Transform3D.IDENTITY
 var _viewport: SubViewport
 var _other_camera: Camera3D
+var _ending: DreamEnding
 var _window: MeshInstance3D
 var _material: ShaderMaterial
 
 
 ## Builds the window over `bounds` (the room, in this node's space) and the other world behind it. `other_start` is
-## where a player enters the other world, standing on its ground and facing its door.
-func build(bounds: AABB, other_start: Transform3D) -> bool:
+## where a player enters the other world, standing on its ground and facing its door. `ending` is the world to look into
+## in place of the white door's: it is built here and can be taken out again (`release_ending`).
+func build(bounds: AABB, other_start: Transform3D, ending: DreamEnding = null) -> bool:
 	_other_start = other_start
-	var scene := load(OTHER_WORLD_PATH) as PackedScene
-	if scene == null:
-		push_error("The portal's other world did not load: %s" % OTHER_WORLD_PATH)
-		return false
+	var other_world: Node3D = ending
+	if ending == null:
+		var scene := load(OTHER_WORLD_PATH) as PackedScene
+		if scene == null:
+			push_error("The portal's other world did not load: %s" % OTHER_WORLD_PATH)
+			return false
+		other_world = scene.instantiate()
 	_viewport = SubViewport.new()
 	_viewport.name = "PortalWorld"
 	_viewport.own_world_3d = true
@@ -68,21 +74,18 @@ func build(bounds: AABB, other_start: Transform3D) -> bool:
 	_viewport.use_hdr_2d = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(_viewport)
-	_viewport.add_child(scene.instantiate())
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color.BLACK
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color.BLACK
-	environment.ambient_light_energy = 0.0
-	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	# The room's own camera tone-maps the window with everything else; twice would crush it.
+	_viewport.add_child(other_world)
+	if ending != null:
+		_ending = ending
+		_ending.build()
+	var environment := _black_air() if ending == null else ending.passage.environment.duplicate() as Environment
+	# The room's own camera tone-maps the window with everything else, and lets it glow; twice would crush it.
 	environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	var world_environment := WorldEnvironment.new()
-	world_environment.environment = environment
-	_viewport.add_child(world_environment)
+	environment.glow_enabled = false
 	_other_camera = Camera3D.new()
 	_other_camera.name = "PortalCamera"
+	# The camera's own comes before any the other world brings.
+	_other_camera.environment = environment
 	_viewport.add_child(_other_camera)
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER
@@ -104,6 +107,28 @@ func build(bounds: AABB, other_start: Transform3D) -> bool:
 	_window.visible = false
 	add_child(_window)
 	return true
+
+
+## The white door stands in plain black and lights itself.
+func _black_air() -> Environment:
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color.BLACK
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color.BLACK
+	environment.ambient_light_energy = 0.0
+	environment.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	return environment
+
+
+## Takes the ending out of the window, for the player to walk in; the portal shows nothing any more.
+func release_ending() -> DreamEnding:
+	var ending := _ending
+	if ending != null:
+		clear()
+		_viewport.remove_child(ending)
+		_ending = null
+	return ending
 
 
 func state() -> String:
@@ -266,10 +291,7 @@ func _follow() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return
-	# The screen in its own pixels (the interface may be laid out at another size than the window is drawn at).
-	var screen_texture := get_viewport().get_texture()
-	var screen := Vector2(screen_texture.get_size()) if screen_texture != null else get_viewport().get_visible_rect().size
-	var wanted := Vector2i((screen * PICTURE_SCALE).round())
+	var wanted := Vector2i((Pace.picture_of(get_viewport()) * PICTURE_SCALE).round())
 	if wanted.x > 0 and wanted.y > 0 and _viewport.size != wanted:
 		_viewport.size = wanted
 	var in_room := _room_to_world().affine_inverse() * camera.global_transform

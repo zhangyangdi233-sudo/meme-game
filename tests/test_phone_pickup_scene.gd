@@ -169,7 +169,7 @@ func _test_a_save_keeps_the_phone_and_its_apps_without_a_second_phone(game_root)
 	await process_frame
 	_assert_eq(str(game_root.game.view_state), "phone_down", "the loaded phone should be raised with Tab")
 	game_root.set_view_state("npc_up")
-	await _jump_to_round(game_root, 4)
+	await _jump_to_round(game_root, 3)
 	_assert_eq(game_root._reality_scene_adapter.chapter_phone_position(), Vector3.ZERO, "the next rounds should lay no phone on the table")
 
 
@@ -191,7 +191,7 @@ func _jump_to_round(game_root, round_number: int) -> void:
 
 ## Delivers the round the way every round opens (#127): by posting an exit rule.
 func _deliver(game_root) -> void:
-	game_root.game.free_sentence_units = ["门", "是", "出", "口"]
+	game_root.game.free_sentence_units = ["钟", "是", "出", "口"]
 	_assert_true(bool(game_root.game.submit_free_sentence("zh").get("submitted")), "setup should post a sentence")
 	_assert_true(ProgressScript.exit_open(game_root.game.chapter_one_progress), "setup should deliver the round")
 	await process_frame

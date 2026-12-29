@@ -99,7 +99,8 @@ func _test_the_protagonists_name_draws_in_every_language() -> void:
 			named = line
 	_assert_true(not named.is_empty(), "the opening should name the protagonist")
 	for locale in ["zh", "ja", "en"]:
-		var text := str(named.get(locale, ""))
+		# A line may break between its sentences; the break itself draws nothing.
+		var text := str(named.get(locale, "")).replace("\n", "")
 		_assert_true(not text.is_empty(), "the name should be written in %s" % locale)
 		var font: Font = LocaleFontScript.font(locale)
 		for index in text.length():

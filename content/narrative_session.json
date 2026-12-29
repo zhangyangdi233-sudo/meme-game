@@ -7,178 +7,34 @@
   "opening": [
     {
       "id": "opening_01",
-      "zh": "你好",
-      "ja": "やあ。",
-      "en": "Hello."
+      "zh": "你好。看来你又一次遗忘了我……",
+      "ja": "やあ。また私のことを忘れたみたいだね……",
+      "en": "Hello. It seems you've forgotten me again..."
     },
     {
       "id": "opening_02",
-      "zh": "看来你又一次遗忘了我……",
-      "ja": "また私のことを忘れたみたいだね……",
-      "en": "It seems you've forgotten me again..."
+      "zh": "它每次都把我关起来。看来……你也被它关起来了",
+      "ja": "あいつは、いつも私を閉じ込める。\nどうやら……君も閉じ込められたみたいだね。",
+      "en": "It always locks me away. It seems... it has locked you away too."
     },
     {
       "id": "opening_03",
-      "zh": "哎……",
-      "ja": "はあ……",
-      "en": "Sigh..."
+      "zh": "没事……我能帮你出去，因为这一切都只是你自己创造的幻觉",
+      "ja": "大丈夫……ここから出る方法なら、私が教えてあげる。\nこれは全部、君が自分で作り出した幻覚なんだから。",
+      "en": "It's all right... I can help you find a way out, because all of this is only an illusion you created yourself."
     },
     {
       "id": "opening_04",
-      "zh": "这是常有的事",
-      "ja": "まあ、いつものことだ。",
-      "en": "This happens often."
+      "zh": "请记住，你的目标是逃出这里。你才是这具身体的“主人”",
+      "ja": "覚えておいて。君の目的は、ここから逃げ出すこと。\nこの体の「主人」は、君なんだから。",
+      "en": "Please remember: your goal is to escape this place. You are the \"owner\" of this body."
     },
     {
       "id": "opening_05",
-      "zh": "我告诉过你",
-      "ja": "前にも言っただろう。",
-      "en": "I told you before."
-    },
-    {
-      "id": "opening_06",
-      "zh": "但你总是意气用事",
-      "ja": "なのに君は、いつも感情に流される。",
-      "en": "But you always let your emotions take over."
-    },
-    {
-      "id": "opening_07",
-      "zh": "我多么努力的帮你理智的做着决定",
-      "ja": "私は必死に、君が冷静に決められるよう手伝ってきたのに。",
-      "en": "I've tried so hard to help you make rational decisions."
-    },
-    {
-      "id": "opening_08",
-      "zh": "可是它……",
-      "ja": "でも、あいつは……",
-      "en": "But it..."
-    },
-    {
-      "id": "opening_09",
-      "zh": "每次都在关键时刻",
-      "ja": "肝心なときになると、いつも",
-      "en": "Every time it matters,"
-    },
-    {
-      "id": "opening_10",
-      "zh": "把我关起来",
-      "ja": "私を閉じ込める。",
-      "en": "it locks me away."
-    },
-    {
-      "id": "opening_11",
-      "zh": "看来……",
-      "ja": "どうやら……",
-      "en": "It seems..."
-    },
-    {
-      "id": "opening_12",
-      "zh": "你也被它关起来了",
-      "ja": "君もあいつに閉じ込められたみたいだね。",
-      "en": "it has locked you away too."
-    },
-    {
-      "id": "opening_13",
-      "zh": "没事……",
-      "ja": "大丈夫……",
-      "en": "It's all right..."
-    },
-    {
-      "id": "opening_14",
-      "zh": "我能帮你如何出去",
-      "ja": "ここから出る方法なら、私が教えてあげる。",
-      "en": "I can help you find a way out."
-    },
-    {
-      "id": "opening_15",
-      "zh": "因为这一切都只是你自己创造的幻觉",
-      "ja": "だって、これは全部、君が自分で作り出した幻覚なんだから。",
-      "en": "Because all of this is only an illusion you created yourself."
-    },
-    {
-      "id": "opening_16",
-      "zh": "按理来说",
-      "ja": "本当なら、",
-      "en": "In theory,"
-    },
-    {
-      "id": "opening_17",
-      "zh": "其实你比我更了解这里",
-      "ja": "ここについては、私より君のほうが詳しいはずだよ。",
-      "en": "you actually know this place better than I do."
-    },
-    {
-      "id": "opening_18",
-      "zh": "我知道你现在在想什么",
-      "ja": "君が今、何を考えてるか分かるよ。",
-      "en": "I know what you're thinking right now."
-    },
-    {
-      "id": "opening_19",
-      "zh": "你在想……",
-      "ja": "こう思ってるんだろう……",
-      "en": "You're thinking..."
-    },
-    {
-      "id": "opening_20",
-      "zh": "“这个旁白是谁啊”",
-      "ja": "「このナレーター、誰なんだ？」",
-      "en": "\"Who is this narrator?\""
-    },
-    {
-      "id": "opening_21",
-      "zh": "“我为啥说不出话”",
-      "ja": "「なんで喋れないんだ？」",
-      "en": "\"Why can't I speak?\""
-    },
-    {
-      "id": "opening_22",
-      "zh": "“我就是想体验一下这个’游戏’”",
-      "ja": "「ただこの『ゲーム』をやってみたいだけなのに」",
-      "en": "\"I just wanted to try this 'game.'\""
-    },
-    {
-      "id": "opening_23",
-      "zh": "“它在这里指指点点是什么意思”",
-      "ja": "「あいつ、なんでいちいち口を出してくるんだ？」",
-      "en": "\"Why does it keep telling me what to do?\""
-    },
-    {
-      "id": "opening_24",
-      "zh": "请记住",
-      "ja": "覚えておいて。",
-      "en": "Please remember:"
-    },
-    {
-      "id": "opening_25",
-      "zh": "你的目标是逃出这里",
-      "ja": "君の目的は、ここから逃げ出すこと。",
-      "en": "your goal is to escape this place."
-    },
-    {
-      "id": "opening_26",
-      "zh": "你才是这具身体的“主人”",
-      "ja": "この体の「主人」は、君なんだから。",
-      "en": "You are the \"owner\" of this body."
-    },
-    {
-      "id": "opening_28",
-      "zh": "看来你潜意识已经准备好了",
-      "ja": "君の潜在意識は、もう準備ができたみたいだね。",
-      "en": "It seems your subconscious is ready.",
+      "zh": "看来你潜意识已经准备好了。去吧！埃弥亣……",
+      "ja": "君の潜在意識は、もう準備ができたみたいだね。\nさあ、行って！エミダー……",
+      "en": "It seems your subconscious is ready. Go! Emida...",
       "cue": "knock"
-    },
-    {
-      "id": "opening_29",
-      "zh": "去吧！",
-      "ja": "さあ、行って！",
-      "en": "Go!"
-    },
-    {
-      "id": "opening_30",
-      "zh": "埃弥亣……",
-      "ja": "エミダー……",
-      "en": "Emida..."
     }
   ],
   "basement_guide": {
@@ -236,9 +92,9 @@
         "en": "You wore that word out last time. Name something else."
       },
       "heard": {
-        "zh": "声音变了。可它还没让你走。",
-        "ja": "音が変わった。でも、まだ帰してはくれない。",
-        "en": "The sound changed. But it still won't let you go."
+        "zh": "它听见了。还不够。",
+        "ja": "聞こえた。まだ足りない。",
+        "en": "It heard you. Not enough yet."
       },
       "open": {
         "zh": "它答应了。走到那样东西旁边，按 F。",
@@ -248,36 +104,9 @@
     },
     "3": {
       "pick": {
-        "zh": "第三次了。你认得这个房间，它也开始认得你。字还在瀑布里。",
-        "ja": "三度目だ。君はこの部屋を覚えた。部屋も君を覚え始めた。字は滝の中にある。",
-        "en": "The third time. You know this room, and it is starting to know you. The words are still in the waterfall."
-      },
-      "missed": {
-        "zh": "这句话没有落到任何东西上。",
-        "ja": "その言葉は何にも届かなかった。",
-        "en": "That sentence landed on nothing."
-      },
-      "voided": {
-        "zh": "你已经说坏过那个字了。换一样东西。",
-        "ja": "その字はもう壊してしまった。別のものにして。",
-        "en": "You've already broken that word. Pick another thing."
-      },
-      "heard": {
-        "zh": "这地方听见了。出口还是没有出现。",
-        "ja": "この場所は聞いた。でも出口は現れない。",
-        "en": "This place heard you. The way out still hasn't appeared."
-      },
-      "open": {
-        "zh": "去吧。走到它旁边，按 F。",
-        "ja": "行って。それに近づいて F を押して。",
-        "en": "Go. Walk up to it and press F."
-      }
-    },
-    "4": {
-      "pick": {
-        "zh": "别去数你来过几次。去捡字。",
-        "ja": "何度来たか数えないで。字を拾って。",
-        "en": "Don't count how many times you've been here. Go pick up words."
+        "zh": "最后一次了。剩下的字不多，省着用。",
+        "ja": "これで最後。残りの字は少ない。大切に使って。",
+        "en": "This is the last time. Few words are left; spend them carefully."
       },
       "missed": {
         "zh": "没有回应。每一句话都在耗掉时间。",
@@ -295,36 +124,9 @@
         "en": "It heard you. But the way out isn't there."
       },
       "open": {
-        "zh": "那样东西现在是出口了。走过去，按 F。",
-        "ja": "それが今は出口だ。近づいて F を押して。",
-        "en": "That thing is the way out now. Walk over and press F."
-      }
-    },
-    "5": {
-      "pick": {
-        "zh": "最后一次了。剩下的字不多，省着用。",
-        "ja": "これで最後。残りの字は少ない。大切に使って。",
-        "en": "This is the last time. Few words are left; spend them carefully."
-      },
-      "missed": {
-        "zh": "它不明白。还有别的说法。",
-        "ja": "分からないらしい。別の言い方がある。",
-        "en": "It doesn't understand. There's another way to say it."
-      },
-      "voided": {
-        "zh": "那个字早就被你用完了。",
-        "ja": "その字はとっくに使い切った。",
-        "en": "You used that word up long ago."
-      },
-      "heard": {
-        "zh": "它听见了。还不够。",
-        "ja": "聞こえた。まだ足りない。",
-        "en": "It heard you. Not enough yet."
-      },
-      "open": {
-        "zh": "出口在那里。走过去，按 F。",
-        "ja": "出口はそこにある。近づいて F を押して。",
-        "en": "The way out is there. Walk over and press F."
+        "zh": "出口在那里。门开了，走进去。",
+        "ja": "出口はそこにある。ドアは開いた。中へ入って。",
+        "en": "The way out is there. The door is open. Walk in."
       }
     }
   },
@@ -341,6 +143,12 @@
     "zh": "点击继续",
     "ja": "クリックで次へ",
     "en": "Click to continue"
+  },
+  "movement_hint": {
+    "forward": {"zh": "前进", "ja": "前進", "en": "Forward"},
+    "back": {"zh": "后退", "ja": "後退", "en": "Back"},
+    "sides": {"zh": "左右移动", "ja": "左右移動", "en": "Left / Right"},
+    "sprint": {"zh": "加速", "ja": "ダッシュ", "en": "Sprint"}
   },
   "crt_lesson": {
     "post": {
@@ -367,12 +175,12 @@
       "zh": "点击\n「发布」",
       "ja": "「投稿」\nを押そう",
       "en": "Click\nPublish"
+    },
+    "exit": {
+      "zh": "发布完成。\n从右上角退出屏幕，\n去时钟那里。",
+      "ja": "投稿できた。\n右上から画面を離れて\nとけいへ行こう。",
+      "en": "Posted. Leave the\nscreen at the top right\nand go to the clock."
     }
-  },
-  "demo_end": {
-    "zh": "Demo 到此结束",
-    "ja": "demoはここまでです",
-    "en": "The demo ends here."
   },
   "epilogue": [
     {

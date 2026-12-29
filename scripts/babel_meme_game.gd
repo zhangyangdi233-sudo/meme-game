@@ -9,6 +9,7 @@ const SocialFeedCatalogScript = preload("res://scripts/game/social_feed_catalog.
 const NarrativeSessionCatalogScript = preload("res://scripts/game/narrative_session_catalog.gd")
 const CinematicBarsScript = preload("res://framework/ui/cinematic_bars.gd")
 const VhsOverlayScript = preload("res://framework/ui/vhs_overlay.gd")
+const MotionBlurScript = preload("res://scripts/world/motion_blur.gd")
 const DraggableWindowManagerScript = preload("res://framework/ui/draggable_window_manager.gd")
 const EdgeDrawerScript = preload("res://framework/ui/edge_drawer.gd")
 const SettingsHistoryPanelScript = preload("res://scripts/ui/settings_history_panel.gd")
@@ -21,8 +22,19 @@ const DialogDebugPanelScene = preload("res://scenes/ui/dialog_debug_panel.tscn")
 const SaveSlotScript = preload("res://scripts/game/save_slot.gd")
 const LanguageSelectionPanelScript = preload("res://scripts/ui/language_selection_panel.gd")
 const OpeningNarrationScene = preload("res://scenes/ui/opening_narration.tscn")
+const MovementHintScene = preload("res://scenes/ui/movement_hint.tscn")
 ## Camera3D's default cull mask: every render layer.
 const CAMERA_CULL_ALL := 0xFFFFF
+## The world is drawn with at most this many lines and then shown as large as the window: the lens over it shows no more,
+## and a full-screen window on a fine display would otherwise cost three times as much.
+const WORLD_LINES := 1080
+## How fast the view takes up the walking shake (1/s): it only smooths the steps between physics ticks.
+const WALK_SWAY_FOLLOW := 30.0
+## The dream draws all its needles and fog in fewer lines (the camera filter softens them anyway).
+const DREAM_LINES := 864
+## The nearest and the farthest the camera sees, in metres: the engine's own, and the dream's.
+const WORLD_SIGHT := Vector2(0.05, 4000.0)
+const DREAM_SIGHT := Vector2(0.04, 160.0)
 ## The portal: how long the X-ray's frame is held before it stays in the room; the frame the X key looks through (the
 ## hands bring their own); and how far the hands' frame may drift (its middle, or its size, as a share of the screen)
 ## and still count as held still.
@@ -34,6 +46,7 @@ const PORTAL_LOOK_GRACE := 0.35
 const DemoEndScene = preload("res://scenes/ui/demo_end.tscn")
 const ChapterOneProgressScript = preload("res://scripts/game/chapter_one_progress.gd")
 const ChapterDebugPanelScene = preload("res://scenes/ui/chapter_debug_panel.tscn")
+const CHAPTER_DEBUG_LAYER := 3
 const TypingKeysScript = preload("res://scripts/game/typing_keys.gd")
 const ConversationReplyClockScript = preload("res://scripts/game/conversation_reply_clock.gd")
 const CameraConsentPanelScript = preload("res://scripts/ui/camera_consent_panel.gd")
@@ -42,6 +55,7 @@ const PhoneDockPanelScript = preload("res://scripts/ui/phone_dock_panel.gd")
 const RealityConversationPanelScript = preload("res://scripts/ui/reality_conversation_panel.gd")
 const NotebookAppPanelScript = preload("res://scripts/ui/notebook_app_panel.gd")
 const CrtTerminalPanelScript = preload("res://scripts/ui/crt_terminal_panel.gd")
+const WordsInGameScript = preload("res://scripts/world/words_in_game.gd")
 const EndingScreenPanelScript = preload("res://scripts/ui/ending_screen_panel.gd")
 const AppleHudPanelScript = preload("res://scripts/ui/apple_hud_panel.gd")
 const PollutionStageScript = preload("res://scripts/world/pollution_stage.gd")
@@ -81,6 +95,9 @@ const NPC_CHARACTER_PATHS := NpcPortraits.PORTRAIT_PATHS
 const HUD_POLLUTION_ICON_PATH := "res://assets/generated/ui/hud_pollution_icon.png"
 const HUD_SETTINGS_ICON_PATH := "res://assets/generated/ui/hud_settings_icon.png"
 const REALITY_MOUSE_SENSITIVITY := 0.064
+## The share of each transition after which the screen starts to fade. The elevator's ride has none: its doors open on
+## the next level.
+const TRANSITION_FADE_FROM := {"exit": 0.45, "door": 0.7, "ending": 0.0}
 const REALITY_TOUCH_SENSITIVITY := 0.082
 const REALITY_TRACKPAD_SENSITIVITY := 1.8
 # 点阵字体(Boutique Bitmap 9x9,OFL):三语共用一套字形,字号必须吸附到 9 的整数倍。
@@ -102,6 +119,8 @@ const HUD_DRAWER_OPEN_DURATION := 0.26
 const HUD_DRAWER_CLOSE_DURATION := 0.18
 const HUD_DRAWER_CLOSE_DELAY := 0.22
 const SAVE_PATH := "user://babel_meme_save.dat"
+## The run that `--floor-two` opens; it leaves the player's own alone.
+const FLOOR_TWO_TRY_PATH := "user://floor_two_try_save.dat"
 const SAVE_FILE_VERSION := 1
 ## The X-ray's green, the hand frame's, laid over the view while X is held.
 const XRAY_TINT_COLOR := Color(0.32, 0.92, 0.42, 0.22)
@@ -121,6 +140,18 @@ var game: MemeGameState = MemeGameStateScript.new()
 var _locale = GameLocaleScript.new()
 
 var _camera: Camera3D
+## The walking shake on the camera now, in degrees: its nod and its roll.
+var _walk_turn := Vector2.ZERO
+var _walk_swing := 0.0
+var _walk_offset := Vector2.ZERO
+## What the dream lays over the view now (pitch, yaw, roll in degrees), and whether the camera is dressed for it.
+var _shake_turn := Vector3.ZERO
+var _dream_view := false
+## The view is floor two's own film (`_sight_is_filmed`).
+var _filmed_view := false
+## The player has just walked through the portal; the view was carried along.
+## The view goes into the dream from where it was (through the portal, or in the elevator), with no cut.
+var _view_goes_on := false
 var _xray_tint: ColorRect
 ## The window lost its focus: the world is held as with settings open (#114).
 var _focus_lost := false
@@ -183,6 +214,8 @@ var _phone_dock: PhoneDockPanelScript
 var _notebook_app_panel: NotebookAppPanel
 ## The basement CRT's screen; the adapter shows its display on the CRT's glass while the terminal is entered.
 var _crt_terminal_panel: CrtTerminalPanel
+## Emida's hand, notebook and the narrator's line; the full version only.
+var _words: WordsInGameScript
 ## The portal's frame being held: for how long, which part of the screen, and whether a new look may begin (the look
 ## that fixed a portal has been let go).
 var _portal_held := 0.0
@@ -193,6 +226,7 @@ var _language_overlay: Control
 ## The phone's edge tab; the play chrome counts as built while it exists.
 var _view_toggle_button: Button
 var _vhs_overlay: VhsOverlayScript
+var _vignette: ColorRect
 var _app_window: PanelContainer
 var _app_title: Label
 var _app_body: VBoxContainer
@@ -202,9 +236,15 @@ var _app_bodies: Dictionary = {}
 var _reality_conversation_panel
 ## Debug builds only: the F9 chapter debug panel and its round jumps.
 var _dialog_debug_enabled := OS.is_debug_build()
+## The F9 panel's switch: the next elevator ride reveals the hidden floor's button without its condition.
+var _debug_hidden_floor := false
 ## The title-corner dialog debug panel also needs `--dev-title` in the user args: the owner always runs the editor
 ## binary (a debug build) and should see the title as players do.
 var _title_debug_enabled := OS.is_debug_build() and OS.get_cmdline_user_args().has("--dev-title")
+## The full version: the dream's last elevator goes on to floor two instead of ending the game on the title, as it does in
+## the demo. A package is one if its export preset has the custom feature `full_version`, a run from the editor binary with
+## `--full-version` in the user args.
+var _full_version := OS.has_feature("full_version") or OS.has_feature("editor") and OS.get_cmdline_user_args().has("--full-version")
 var _pickup_flight_layer: FlyToTargetLayer
 var _notebook_squash_tween: Tween
 var _ending_screen_panel
@@ -230,6 +270,15 @@ func _ensure_camera_session() -> void:
 	_camera_session.ensure_receiver()
 	if not _camera_session.tracking_ui_changed.is_connected(_on_camera_tracking_ui_changed):
 		_camera_session.tracking_ui_changed.connect(_on_camera_tracking_ui_changed)
+
+
+## Saves the player's preferences. The camera's are its session's; the title has none once the world was built again behind it, and
+## then they stay as they were saved.
+func _save_preferences() -> bool:
+	if _camera_session != null and is_instance_valid(_camera_session):
+		return _locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+	var camera := _locale.saved_camera()
+	return _locale.save_preferences(_vhs_enabled, bool(camera["enabled"]), str(camera["source"]))
 
 
 func _ensure_audio_controller() -> void:
@@ -262,7 +311,7 @@ func _camera_session_deps() -> Dictionary:
 	return {
 		"game_started": _game_started,
 		"persist_preferences": func() -> void:
-			_locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source),
+			_save_preferences(),
 		"on_phone_source_enabled": _show_phone_camera_connection_overlay,
 		"on_camera_disabled": _hide_phone_camera_connection_overlay,
 		"hide_phone_connection_overlay": _hide_phone_camera_connection_overlay,
@@ -281,6 +330,8 @@ func _audio_controller_deps() -> Dictionary:
 		"reality_interaction_active": _reality_interaction_is_active(),
 		"reality_conversation": _reality_conversation_snapshot(),
 		"pollution_stage": _pollution_stage_snapshot(),
+		# The dream has its own sound, and so has the way on from it; nothing is heard behind the title after it.
+		"world_silent": _in_dream() or _past_dream() or _demo_ended(),
 	}
 
 
@@ -350,6 +401,10 @@ func _ready() -> void:
 	show_main_menu()
 	if not _locale.language_selected:
 		_build_language_selection_overlay(true)
+	elif _full_version and OS.is_debug_build() and OS.get_cmdline_user_args().has("--floor-two"):
+		start_on_floor_two()
+	elif _full_version and OS.is_debug_build() and OS.get_cmdline_user_args().has("--last-lift"):
+		start_before_last_lift()
 
 
 func _process(delta: float) -> void:
@@ -361,6 +416,8 @@ func _process(delta: float) -> void:
 		if not _ending_screen_installed:
 			_ensure_reality_floor_current()
 		_refresh_nearby_reality_actor()
+		_sync_dream_view()
+		_advance_words(delta)
 		_update_door_fade(delta)
 		_update_crt_focus_presentation()
 		_advance_linear_reply(delta)
@@ -375,6 +432,7 @@ func _enter_tree() -> void:
 	_cover_watcher_sightings.configure(game)
 	_cover_watcher_sightings.attach(_ui_event_bus)
 	_ui_event_bus.subscribe(GameEventsScript.OPENING_KNOCK_FINISHED, _on_opening_knock_finished)
+	_ui_event_bus.subscribe(GameEventsScript.OPENING_ELEVATOR_BOARDED, _on_opening_elevator_boarded)
 	_ui_event_bus.subscribe(GameEventsScript.BASEMENT_EXIT_CROSSED, _on_basement_exit_crossed)
 	_ui_event_bus.subscribe(GameEventsScript.PASSAGE_DOOR_ENTERED, _on_passage_door_entered)
 	_ui_event_bus.subscribe(GameEventsScript.ROOM_EVENT_STARTED, _on_room_event_started)
@@ -397,6 +455,7 @@ func _exit_tree() -> void:
 	_cover_watcher_sightings.detach()
 	if _ui_event_bus != null:
 		_ui_event_bus.unsubscribe(GameEventsScript.OPENING_KNOCK_FINISHED, _on_opening_knock_finished)
+		_ui_event_bus.unsubscribe(GameEventsScript.OPENING_ELEVATOR_BOARDED, _on_opening_elevator_boarded)
 		_ui_event_bus.unsubscribe(GameEventsScript.BASEMENT_EXIT_CROSSED, _on_basement_exit_crossed)
 		_ui_event_bus.unsubscribe(GameEventsScript.PASSAGE_DOOR_ENTERED, _on_passage_door_entered)
 		_ui_event_bus.unsubscribe(GameEventsScript.ROOM_EVENT_STARTED, _on_room_event_started)
@@ -424,6 +483,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	_free_pointer_for_system_shortcut(event)
 	if not _world_hotkeys_installed:
 		_reality_touch_look_index = -1
 		return
@@ -438,7 +498,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_reality_touch_look(event: InputEvent) -> bool:
-	var can_touch_look: bool = str(_phone_shell_snapshot().get("view_state", "")) == "npc_up" and not _reality_interaction_is_active()
+	var can_touch_look: bool = str(_phone_shell_snapshot().get("view_state", "")) == "npc_up" and not _reality_interaction_is_active() and not _swipes_are_held()
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if not touch.pressed:
@@ -467,11 +527,16 @@ func _handle_reality_touch_look(event: InputEvent) -> bool:
 	return false
 
 
+## Whoever swipes over open settings scrolls them and does not look round behind them. The demo is left as it was.
+func _swipes_are_held() -> bool:
+	return _full_version and (_model_is_on(PropertyKeysScript.SETTINGS_OPEN) or _focus_lost)
+
+
 func _handle_reality_trackpad_pan(event: InputEvent) -> bool:
 	if not event is InputEventPanGesture:
 		return false
 	var can_trackpad_look: bool = str(_phone_shell_snapshot().get("view_state", "")) == "npc_up" and not _reality_interaction_is_active()
-	if not can_trackpad_look:
+	if not can_trackpad_look or _swipes_are_held():
 		return false
 	var pan := event as InputEventPanGesture
 	if pan.delta.is_zero_approx():
@@ -530,9 +595,13 @@ func _handle_chapter_debug_key(event: InputEvent) -> bool:
 	get_viewport().set_input_as_handled()
 	if not _dialog_debug_enabled or not _session_is_in_run() or _ui_root == null:
 		return true
-	if _chapter_debug_panel == null or not is_instance_valid(_chapter_debug_panel) or _chapter_debug_panel.get_parent() != _ui_root:
+	if _chapter_debug_panel == null or not is_instance_valid(_chapter_debug_panel) or not _ui_root.is_ancestor_of(_chapter_debug_panel):
 		_chapter_debug_panel = ChapterDebugPanelScene.instantiate() as ChapterDebugPanel
-		_ui_root.add_child(_chapter_debug_panel)
+		# Over everything, the picture of the elevator's security camera too.
+		var over_all := CanvasLayer.new()
+		over_all.layer = CHAPTER_DEBUG_LAYER
+		_ui_root.add_child(over_all)
+		over_all.add_child(_chapter_debug_panel)
 	else:
 		_chapter_debug_panel.visible = not _chapter_debug_panel.visible
 	return true
@@ -552,6 +621,9 @@ func handle_gameplay_unhandled_input(event: InputEvent) -> void:
 		if not _open_settings_from_escape(event) and (event is InputEventKey or event is InputEventMouse or event is InputEventScreenDrag):
 			get_viewport().set_input_as_handled()
 		return
+	if _words != null and _words.take_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if _conversation_takes_keys(event):
 		if event.pressed and _conversation_phase() == "typing" and TypingKeysScript.types_a_unit(event):
 			_advance_typed_reality_character()
@@ -567,7 +639,7 @@ func handle_gameplay_unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if event.keycode == KEY_ESCAPE:
-			# The white door cannot be turned back once it is opening.
+			# A walk into the white door's light cannot be turned back.
 			if _reality_interaction_is_active() and not _reality_transition_playing():
 				_exit_reality_interaction()
 			else:
@@ -585,7 +657,7 @@ func handle_gameplay_unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _reality_mouse_look_enabled:
 		var motion := event as InputEventMouseMotion
-		_apply_reality_look_delta(motion.relative, REALITY_MOUSE_SENSITIVITY)
+		_apply_reality_look_delta(_words.looks(motion.relative) if _words != null else motion.relative, REALITY_MOUSE_SENSITIVITY)
 		get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and _reality_mouse_look_enabled:
 		var drag := event as InputEventScreenDrag
@@ -626,6 +698,7 @@ func _begin_game_session(session_state: MemeGameState, world_data: Dictionary) -
 	if _camera_session != null:
 		_camera_session.second_layer_texture = null
 	game = session_state
+	game.play_levels(ChapterOneProgressScript.FULL_LEVEL_ORDER if _full_version else ChapterOneProgressScript.LEVEL_ORDER)
 	_cover_watcher_sightings.configure(game)
 	if _language_material != null:
 		_language_material.configure(game, _locale)
@@ -645,11 +718,13 @@ func _begin_game_session(session_state: MemeGameState, world_data: Dictionary) -
 	_reality_scene_adapter.reset_session_state()
 	_set_reality_mouse_look(false)
 	var show_opening := _reading_opening_narration()
+	if show_opening or ChapterOneProgressScript.phase_of(game.chapter_one_progress) == ChapterOneProgressScript.PHASE_FLOOR_TWO:
+		# There is no phone to look down at: it has not been picked up yet, or it is left behind.
+		game.set_view_state("npc_up")
 	_write_feedback_text("你低头，手机边框从视野下方亮起来。" if show_opening else "你回到离开时的位置。")
 	_session_world_data = world_data
 	# Leave the title mounted until main-menu exit. Prologue and ending enter mount the in-run scene.
 	if show_opening:
-		game.set_view_state("npc_up")
 		if session_mode() == "prologue":
 			# A new run started from inside the opening remounts it for the new run.
 			uninstall_prologue_screen()
@@ -677,7 +752,7 @@ func show_main_menu() -> void:
 		if _reality_interaction_is_active():
 			_exit_reality_interaction(false)
 		_save_progress()
-	_locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+	_save_preferences()
 	_game_started = false
 	if _settings_history_panel != null and is_instance_valid(_settings_history_panel):
 		_settings_history_panel.close_settings()
@@ -769,10 +844,6 @@ func _phone_shell_snapshot() -> Dictionary:
 	return game.get_phone_shell_snapshot()
 
 
-func _foreground_app() -> String:
-	return game.active_app_window if game != null else ""
-
-
 func _reality_conversation_snapshot() -> Dictionary:
 	if game == null:
 		return {
@@ -825,17 +896,6 @@ func _reality_hud_snapshot() -> Dictionary:
 	}
 
 
-func _inventory_snapshot() -> Dictionary:
-	if game == null:
-		return {
-			"completed_memes": [],
-			"notebook_token_count": 0,
-			"draft_slots": {},
-			"craft_slot_fills": {},
-		}
-	return game.get_inventory_snapshot()
-
-
 func set_view_state(value: String) -> void:
 	if value == "phone_down" and _phone_locked():
 		return
@@ -883,6 +943,27 @@ func _set_reality_mouse_look(enabled: bool) -> void:
 		_vhs_overlay.set_lens_bowed(enabled)
 
 
+## Every system screenshot shortcut starts with Cmd on macOS (Cmd+Shift+3/4/5) or Win on Windows (Win+Shift+S), and
+## Print Screen opens Windows' snipping tool: a captured pointer would freeze the screenshot's crosshair. The modifier
+## frees the pointer before the shortcut's last key lands.
+func _free_pointer_for_system_shortcut(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or key.echo or not key.keycode in [KEY_META, KEY_PRINT]:
+		return
+	_free_captured_pointer()
+
+
+## Gives a captured pointer back to the system (a screenshot, another app) without leaving the world view: the look
+## stops until a click on the street takes it back, and the lens keeps its bow so a screenshot shows the picture as
+## played. Nothing else is open in the world view, so no click can land away from what the bowed picture shows.
+func _free_captured_pointer() -> void:
+	if not _reality_mouse_look_enabled:
+		return
+	_reality_mouse_look_enabled = false
+	_reality_touch_look_index = -1
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
 func _ensure_reality_scene_adapter() -> void:
 	if _reality_scene_adapter != null and is_instance_valid(_reality_scene_adapter):
 		return
@@ -890,6 +971,14 @@ func _ensure_reality_scene_adapter() -> void:
 	_reality_scene_adapter.attach_to(self)
 	if not _reality_scene_adapter.nearby_targets_changed.is_connected(_on_reality_nearby_targets_changed):
 		_reality_scene_adapter.nearby_targets_changed.connect(_on_reality_nearby_targets_changed)
+	if not _reality_scene_adapter.view_carried.is_connected(_on_reality_view_carried):
+		_reality_scene_adapter.view_carried.connect(_on_reality_view_carried)
+	if not _reality_scene_adapter.sight_cut.is_connected(_on_reality_sight_cut):
+		_reality_scene_adapter.sight_cut.connect(_on_reality_sight_cut)
+	if not _reality_scene_adapter.floor_two_reached.is_connected(_on_floor_two_reached):
+		_reality_scene_adapter.floor_two_reached.connect(_on_floor_two_reached)
+	if not _reality_scene_adapter.floor_two_left.is_connected(_on_floor_two_left):
+		_reality_scene_adapter.floor_two_left.connect(_on_floor_two_left)
 
 
 func _reality_scene_deps() -> Dictionary:
@@ -899,6 +988,7 @@ func _reality_scene_deps() -> Dictionary:
 	if _locale != null:
 		locale_code = str(_locale.current_locale)
 	return {
+		"in_run": _game_started,
 		"day_progress": progress,
 		"palette": _ui_theme_helper.active_palette(),
 		"load_texture": _load_runtime_texture,
@@ -915,12 +1005,63 @@ func _reality_scene_deps() -> Dictionary:
 		"floor3_task_complete": game.floor3_task_complete if game != null else false,
 		"floor4_task_complete": game.floor4_task_complete if game != null else false,
 		"chapter_one_progress": game.chapter_one_progress if game != null else ChapterOneProgressScript.tower(),
-		"phone_owned": game.phone_owned if game != null else true,
+		# The full version has no phone and no terminal on floor one: its words come from what stands there.
+		"phone_owned": _full_version or (game.phone_owned if game != null else true),
+		"words_rule": _full_version,
+		"hands_busy": _words != null and _words.holds_player(),
+		"walks_at": _words.walks_at() if _words != null else 1.0,
 		"basement_npc_stands": game.basement_npc_stands() if game != null else true,
 		"room_state": game.room_world_state() if game != null else {},
-		"room_events": game.basement_room_events() if game != null else [],
+		"room_events": _room_events(),
 		"run_seed": game.run_seed if game != null else 0,
+		"lens_bow": _vhs_overlay.lens_bow() if _vhs_overlay != null and _vhs_enabled else 0.0,
 	}
+
+
+## The elevator took the player on to the next level's floor: the camera, which trails their eyes, goes with them.
+func _on_reality_view_carried(by: Transform3D) -> void:
+	if _camera != null:
+		_camera.transform = by * _camera.transform
+	_view_goes_on = _in_dream()
+
+
+## The elevator's security camera has taken the player's sight over, or given it back: then the view stands in their eyes at
+## once, and does not turn there first.
+func _on_reality_sight_cut() -> void:
+	if not _on_security_camera():
+		_stand_view()
+		MotionBlurScript.cuts += 1
+	_sync_own_picture()
+
+
+## From here on the run comes back to floor two without the whole ride.
+func _on_floor_two_reached() -> void:
+	if game != null:
+		game.arrive_on_floor_two()
+
+
+## The exit of floor two has taken the player away. The floor it brings them to is not made yet: the game goes back to its menu.
+func _on_floor_two_left() -> void:
+	GameEventBus.raise(UiIntentsScript.RETURN_MAIN_MENU_PRESSED)
+
+
+func _on_security_camera() -> bool:
+	return _reality_scene_adapter != null and _reality_scene_adapter.on_security_camera()
+
+
+func _sight_is_filmed() -> bool:
+	return _reality_scene_adapter != null and _reality_scene_adapter.sight_is_filmed()
+
+
+## The game's own filter and its dark corners lie over what the player sees for themselves. The elevator's security camera
+## has a picture of its own, and so has the camera that films floor two: nothing is laid over those, not even while settings
+## hold them under themselves.
+func _sync_own_picture() -> void:
+	var own := not _on_security_camera() and not _sight_is_filmed()
+	if _vhs_overlay != null:
+		_vhs_overlay.visible = _vhs_enabled and _session_shows_play_chrome() and own
+	if _vignette != null:
+		_vignette.visible = own
 
 
 func _on_reality_nearby_targets_changed() -> void:
@@ -967,7 +1108,10 @@ func _build_world(build_playable_floor: bool = true) -> void:
 	add_child(_camera)
 	_camera.current = true
 	_camera.fov = 58.0
-	_configure_reality_depth_of_field()
+	if not get_viewport().size_changed.is_connected(_fit_world_lines):
+		get_viewport().size_changed.connect(_fit_world_lines)
+	_dream_view = false
+	_dress_view()
 
 	_ensure_reality_scene_adapter()
 	_reality_scene_adapter.build_world_nodes()
@@ -980,6 +1124,83 @@ func _build_world(build_playable_floor: bool = true) -> void:
 	_ui_root = null
 	_ensure_audio_controller()
 	_audio_controller.build_players(_audio_controller_deps())
+
+
+## Whether the player walks the dream after the last round.
+func _in_dream() -> bool:
+	return _reality_scene_adapter != null and _reality_scene_adapter.in_dream()
+
+
+## Whether the player has the dream behind them: on the ride to floor two, or on it.
+func _past_dream() -> bool:
+	return _reality_scene_adapter != null and _reality_scene_adapter.past_dream()
+
+
+## The dream brings its own picture: what the player walked into it with is put away, and comes back when they leave it.
+func _sync_dream_view() -> void:
+	var filmed := _sight_is_filmed()
+	if filmed != _filmed_view:
+		_filmed_view = filmed
+		if not filmed:
+			# Floor two lets go of the camera: it is the game's again, wherever the player is now.
+			_dress_view()
+	var dreaming := _in_dream()
+	if dreaming == _dream_view:
+		return
+	_dream_view = dreaming
+	_dress_view()
+	if dreaming:
+		if _phone_view_is_down():
+			set_view_state("npc_up")
+		# Out of the dark the view stands where the player does.
+		if not _view_goes_on:
+			_stand_view()
+	_view_goes_on = false
+	_refresh_play_surfaces()
+	_sync_audio_state(false)
+
+
+## The view stands in the player's eyes at once, without trailing after them.
+func _stand_view() -> void:
+	var look_pose: Dictionary = _reality_scene_adapter.pose()
+	_camera.position = (look_pose["player_position"] as Vector3) + Vector3(0.0, RealitySceneAdapter.EYE_HEIGHT, 0.0)
+	_camera.rotation_degrees = Vector3(float(look_pose["pitch"]), float(look_pose["yaw"]), 0.0)
+	_walk_turn = Vector2.ZERO
+	_walk_swing = 0.0
+	_walk_offset = Vector2.ZERO
+	_shake_turn = Vector3.ZERO
+
+
+## The camera and the drawing for where the player is. In the dream smoothing the finished picture costs a tenth of what
+## multisampling all its needles does, its fog keeps the distance soft, and its shows move the view without blur.
+func _dress_view() -> void:
+	if _sight_is_filmed():
+		return
+	var viewport := get_viewport()
+	viewport.msaa_3d = Viewport.MSAA_DISABLED if _dream_view else ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d", 0)
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if _dream_view else ProjectSettings.get_setting("rendering/anti_aliasing/quality/screen_space_aa", 0)
+	_fit_world_lines()
+	_camera.compositor = null if _dream_view else MotionBlurScript.compositor()
+	_camera.near = DREAM_SIGHT.x if _dream_view else WORLD_SIGHT.x
+	_camera.far = DREAM_SIGHT.y if _dream_view else WORLD_SIGHT.y
+	if _dream_view:
+		_camera.attributes = null
+	else:
+		_configure_reality_depth_of_field()
+
+
+func _fit_world_lines() -> void:
+	var viewport := get_viewport()
+	var size := Vector2i(WORLD_LINES, WORLD_LINES)
+	if viewport is Window:
+		size = (viewport as Window).size
+	elif viewport is SubViewport:
+		size = (viewport as SubViewport).size
+	viewport.scaling_3d_scale = world_scale(size.y, DREAM_LINES if _dream_view else WORLD_LINES)
+
+
+static func world_scale(window_lines: int, world_lines: int = WORLD_LINES) -> float:
+	return minf(1.0, float(world_lines) / maxf(float(window_lines), 1.0))
 
 
 func _configure_reality_depth_of_field() -> void:
@@ -1156,6 +1377,44 @@ func _ensure_reality_floor_current() -> void:
 	_reality_scene_adapter.ensure_floor_current(_reality_scene_deps())
 
 
+## The words of the full version (`words_in_game.gd`): they go with the player from level to level, and what they make true
+## goes into the run.
+func _advance_words(delta: float) -> void:
+	if not _full_version or game == null:
+		return
+	if _words == null:
+		_words = WordsInGameScript.new()
+		_words.busy = _words_have_to_wait
+		_words.left_by.connect(func(object_name: String) -> void: _leave_by_exit(object_name))
+		_words.exits_changed.connect(func(now: Array, before: Array) -> void: game.set_word_exits(now, before))
+		_words.switch_pressed.connect(func() -> void: _press_switch())
+		_words.kept.connect(func(words: Dictionary) -> void: game.words = words)
+		add_child(_words)
+	_words.follow(_reality_scene_adapter.basement_stage(), _reality_scene_adapter.floor_two_words(), ChapterOneProgressScript.round_of(game.chapter_one_progress), _camera, game.words, str(_locale.current_locale))
+	_words.grant(game.basement_exits())
+	if _reality_scene_adapter.player != null:
+		_words.stands_at(_reality_scene_adapter.player.global_position)
+	_words.advance(delta)
+	_apply_reality_look_delta(_words.turns(delta, _reality_scene_adapter.yaw, _reality_scene_adapter.pitch), 1.0)
+
+
+func _words_have_to_wait() -> bool:
+	return not _in_world_view() or _xray_key_held()
+
+
+## Round one's CRT focus cinematic teaches the terminal, which the full version does not have.
+func _room_events() -> Array:
+	var events: Array = game.basement_room_events() if game != null else []
+	return events.filter(func(event: Dictionary) -> bool: return event.get("id") != "crt_focus") if _full_version else events
+
+
+## Where the player's eyes are over their feet: words can make them small, and whoever wants a word bends towards it.
+func _eye_place(feet: Vector3) -> Vector3:
+	if _words == null or _reality_scene_adapter.player == null:
+		return feet + Vector3.UP * RealitySceneAdapter.EYE_HEIGHT
+	return _words.eye_place(RealitySceneAdapter.EYE_HEIGHT, feet, get_world_3d().direct_space_state, _reality_scene_adapter.player.get_rid())
+
+
 func _update_reality_player(delta: float) -> void:
 	_ensure_reality_scene_adapter()
 	_reality_scene_adapter.update_player(delta, _reality_scene_deps())
@@ -1167,9 +1426,12 @@ func _refresh_nearby_reality_actor() -> void:
 	_reality_scene_adapter.refresh_nearby_actor(_reality_scene_deps())
 
 
-## #127 / #142 Q1: holding X, or the camera's hand frame, looks through the X-ray from the start, unannounced. Holding X
-## tints the view; an object the basement round hides a way out at, in reach while the X-ray looks, becomes its exit.
+## #127 / #142 Q1: holding X, or the camera's hand frame, looks through the X-ray unannounced, in a basement round only
+## where its room lets it (round two, planner 2026-12-17). Holding X tints the view; an object the basement round hides a way out at, in reach while the X-ray looks, becomes its exit.
 func _look_through_xray() -> void:
+	if _reality_scene_adapter != null and _reality_scene_adapter.floor_two_leads():
+		_look_through_floor_two_xray()
+		return
 	var held := _xray_key_held()
 	if _xray_tint != null:
 		_xray_tint.visible = held
@@ -1185,15 +1447,27 @@ func _look_through_xray() -> void:
 		game.see_through_xray(_reality_scene_adapter.exit_objects_in_reach(hidden))
 
 
-## X is held in the world: the phone is up out of the way and nothing else has the keys.
+## Floor two has an X-ray of its own (`FloorTwoRules`): the key holds its frame up in the middle of the screen, the hands
+## where they are.
+func _look_through_floor_two_xray() -> void:
+	var by_key := _world_hotkeys_installed and Input.is_action_pressed("reality_xray")
+	var in_hands: bool = _camera_session != null and _camera_session.hand_frame_tracked()
+	var free := str(_phone_shell_snapshot().get("view_state", "")) == "npc_up"
+	_reality_scene_adapter.hold_floor_two_xray((by_key or in_hands) and free, Rect2() if by_key or not in_hands else _camera_session.hand_frame_rect())
+
+
+## X is held in the world: the phone is up out of the way and nothing else has the keys. Past the dream the key is kept
+## for floor two (`_look_through_floor_two_xray`).
 func _xray_key_held() -> bool:
 	if not _world_hotkeys_installed or not InputMap.has_action("reality_xray") or not Input.is_action_pressed("reality_xray"):
 		return false
-	return str(_phone_shell_snapshot().get("view_state", "")) == "npc_up" and not _reality_interaction_is_active()
+	if game == null or not game.basement_xray_works():
+		return false
+	return str(_phone_shell_snapshot().get("view_state", "")) == "npc_up" and not _reality_interaction_is_active() and not _in_dream() and not _past_dream()
 
 
 func _hand_frame_looking() -> bool:
-	if _camera_session == null:
+	if _camera_session == null or game == null or not game.basement_xray_works():
 		return false
 	if _camera_session.hand_frame_active():
 		return true
@@ -1212,8 +1486,7 @@ func _in_basement_round() -> bool:
 ## The portal (planner's design, 2026-10-31, after Viewfinder; "hold X for three seconds", 2026-11-20). In a basement
 ## round the X-ray's frame looks into the white door's passage: the hands' frame, or for the X key a frame in the middle
 ## of the screen. Held for `PORTAL_HOLD_SECONDS` (the hands' frame: held still) it stays in the room, and a player who
-## walks into it has left the round for the passage. A run goes through once; after that a fixed frame is a flat print.
-## The look that fixed a portal must be let go before another can begin.
+## walks into it has left the round for the passage. It works in every round the X-ray works in. The look that fixed a portal must be let go before another can begin.
 func _update_portal(key_held: bool, looking: bool) -> void:
 	if _reality_scene_adapter == null or game == null or _camera == null:
 		return
@@ -1247,10 +1520,7 @@ func _update_portal(key_held: bool, looking: bool) -> void:
 	if _portal_held <= 0.0 or drift > PORTAL_STEADY_DRIFT:
 		_portal_held = 0.0
 		_portal_frame = frame
-	# Round one is the lesson: its frame shows the passage, but stays in the room only once the round's first post is
-	# made, so the lesson cannot be walked round.
-	var may_fix := ChapterOneProgressScript.round_of(game.chapter_one_progress) > 1 or game.has_posted_this_round()
-	_portal_held = _portal_held + get_process_delta_time() if may_fix else 0.0
+	_portal_held += get_process_delta_time()
 	var screen := get_viewport().get_visible_rect().size
 	var aspect := screen.x / maxf(screen.y, 1.0)
 	if _portal_held >= PORTAL_HOLD_SECONDS:
@@ -1272,6 +1542,7 @@ func _enter_portal() -> void:
 	_camera.global_transform = (crossing["to_passage"] as Transform3D) * _camera.global_transform
 	_portal_held = 0.0
 	_portal_armed = false
+	_view_goes_on = true
 	_refresh_play_surfaces()
 	_sync_audio_state(false)
 
@@ -1289,7 +1560,8 @@ func _build_xray_tint() -> void:
 	_ui_root.add_child(_xray_tint)
 
 
-## Inside the CRT's screen the mouse reaches the terminal through its glass; F, Tab and Escape leave it.
+## Inside the CRT's screen the mouse and a trackpad's two-finger scroll (a pan on macOS) reach the terminal through its
+## glass; F, Tab and Escape leave it.
 func _handle_terminal_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.is_action_pressed("reality_phone") or event.is_action_pressed("reality_interact") or event.keycode == KEY_ESCAPE:
@@ -1297,13 +1569,15 @@ func _handle_terminal_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	var mouse := event as InputEventMouse
-	if mouse == null or _camera == null or _crt_terminal_panel == null:
+	var pan := event as InputEventPanGesture
+	if (mouse == null and pan == null) or _camera == null or _crt_terminal_panel == null:
 		return
-	var uv: Vector2 = _reality_scene_adapter.terminal_screen_uv(
-		_camera.project_ray_origin(mouse.position),
-		_camera.project_ray_normal(mouse.position)
-	)
-	_crt_terminal_panel.push_pointer(mouse, uv)
+	var at: Vector2 = mouse.position if mouse != null else pan.position
+	var uv: Vector2 = _reality_scene_adapter.terminal_screen_uv(_camera.project_ray_origin(at), _camera.project_ray_normal(at))
+	if mouse != null:
+		_crt_terminal_panel.push_pointer(mouse, uv)
+	else:
+		_crt_terminal_panel.push_pan(pan, uv)
 	get_viewport().set_input_as_handled()
 
 
@@ -1353,21 +1627,21 @@ func _on_terminal_vhs_changed(_value: Variant) -> void:
 func _try_reality_interaction() -> bool:
 	if str(_phone_shell_snapshot().get("view_state", "")) != "npc_up":
 		return false
-	# The white door cannot be turned back once it is opening.
+	# Nothing is picked up, opened or left while a transition plays.
 	if _reality_transition_playing():
 		return true
 	if _reality_interaction_is_active():
 		_exit_reality_interaction()
 		return true
 	_ensure_reality_scene_adapter()
+	if _reality_scene_adapter.floor_two_leads():
+		return _reality_scene_adapter.use_on_floor_two()
 	var outcome: Dictionary = _reality_scene_adapter.probe_interaction(_reality_scene_deps())
 	match str(outcome.get("action", "none")):
 		"collect":
 			return _collect_nearby_reality_item(outcome.get("item_data", {}) as Dictionary)
 		"converse":
 			return _begin_reality_actor_interaction(outcome)
-		"open_door":
-			return _open_reality_door()
 		"enter_terminal":
 			return _enter_terminal()
 		"pick_up_phone":
@@ -1535,7 +1809,7 @@ func _on_language_selected(locale_code: String) -> void:
 	# 首次启动尚未选语言,show_main_menu() 不会建 consent overlay,
 	# 于是 _build_world() 释放的 session 无人重建。
 	_ensure_camera_session()
-	_locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+	_save_preferences()
 	_close_language_selection_overlay()
 	# 换语言即换字池:清空造句台,避免旧语言的字混进新语言的句子。
 	if game != null:
@@ -1594,12 +1868,6 @@ func _populate_camera_source_option(option: OptionButton) -> void:
 	_camera_session.populate_source_option(option, _camera_session_deps())
 
 
-func _sync_camera_source_options() -> void:
-	if _camera_session != null:
-		_camera_session.consent_source_option = _camera_consent_source_option
-		_camera_session.sync_source_options()
-
-
 func _refresh_camera_source_option_labels() -> void:
 	if _camera_session != null:
 		_camera_session.consent_source_option = _camera_consent_source_option
@@ -1652,13 +1920,13 @@ func _build_ui() -> void:
 	_ui_theme_helper.apply_ui_font_theme(_ui_root)
 	_canvas.add_child(_ui_root)
 
-	var vignette := ColorRect.new()
-	vignette.color = _ui_theme_helper.theme_color("ink").darkened(0.15)
-	vignette.modulate.a = 0.16
-	vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vignette.z_index = 2
-	_ui_root.add_child(vignette)
+	_vignette = ColorRect.new()
+	_vignette.color = _ui_theme_helper.theme_color("ink").darkened(0.15)
+	_vignette.modulate.a = 0.16
+	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vignette.z_index = 2
+	_ui_root.add_child(_vignette)
 
 	_build_vhs_overlay()
 
@@ -1684,6 +1952,8 @@ func _build_ui() -> void:
 	_world_prompt.add_theme_constant_override("outline_size", 6)
 	_world_prompt.z_index = 10
 	_ui_root.add_child(_world_prompt)
+	# It watches the chapter itself and shows only in the opening, to a player who stands still.
+	_ui_root.add_child(MovementHintScene.instantiate())
 
 	# One phone at the right edge; its apps open inside its screen, one at a time, as in the old version.
 	_ensure_phone_dock()
@@ -1734,11 +2004,12 @@ func _reading_opening_narration() -> bool:
 
 
 ## The phone cannot be raised before it is picked up; the narration locks it until it is read, and a door that is
-## opening keeps it down.
+## opening and the dream after the last round keep it down. So does what comes behind the dream: floor two has a phone of its
+## own to give.
 func _phone_locked() -> bool:
-	if game != null and not game.phone_owned:
+	if _full_version or game != null and not game.phone_owned:
 		return true
-	return _reading_opening_narration() or _reality_transition_playing() or _terminal_is_open() or _crt_focus_playing()
+	return _reading_opening_narration() or _reality_transition_playing() or _terminal_is_open() or _crt_focus_playing() or _in_dream() or _past_dream()
 
 
 ## Round one's CRT focus cinematic plays (a Room event the adapter reports as the `crt_focus` interaction).
@@ -1783,11 +2054,20 @@ func _update_crt_focus_presentation() -> void:
 	_refresh_play_surfaces()
 
 
-## The white door opening, or the player leaving a basement round by an exit: neither can be turned back.
+## The player walking into the white door's light, leaving a basement round by an exit, riding the elevator, or standing
+## in the dream's: none can be turned back.
 func _reality_transition_playing() -> bool:
 	if _reality_scene_adapter == null:
 		return false
-	return str(_reality_scene_adapter.interaction_outcome().get("kind", "none")) in ["door", "exit"]
+	return str(_reality_scene_adapter.interaction_outcome().get("kind", "none")) in ["door", "exit", "elevator", "ending"]
+
+
+## The elevator rides and the player has the look and their feet (not while the look is held on the hidden button).
+func _riding_elevator_freely() -> bool:
+	if _reality_scene_adapter == null:
+		return false
+	var outcome: Dictionary = _reality_scene_adapter.interaction_outcome()
+	return str(outcome.get("kind", "none")) == "elevator" and not bool(outcome.get("interaction_active", false))
 
 
 func _advance_opening_narration() -> void:
@@ -1815,20 +2095,22 @@ func _on_opening_knock_finished(_payload: Dictionary) -> void:
 		game.complete_opening_knock()
 
 
-## The player walked out through the basement's open exit door: the same as leaving by it with F.
+## The player walked out through the basement's open exit door, or into the elevator behind it: the same as leaving by it
+## with F.
 func _on_basement_exit_crossed(_payload: Dictionary) -> void:
 	_leave_by_exit(ChapterOneProgressScript.DOOR_EXIT)
 
 
 ## Leaving a basement round by an object it made its exit (#144): the state moves on to the next round or the passage,
 ## and the adapter plays the exit transition every object shares (the view pushes in while the screen darkens) before
-## it builds the next stage. False for an object that is no exit.
+## it builds the next stage; from the elevator behind the last round's door it rides on into the dream with no cut. False
+## for an object that is no exit.
 func _leave_by_exit(exit_object: String) -> bool:
 	if game == null or not game.leave_basement_round(exit_object):
 		return false
 	_ensure_reality_scene_adapter()
 	var leaving: Dictionary = _reality_scene_adapter.apply_interaction({"action": "leave_by_exit", "object": exit_object})
-	if str(leaving.get("kind", "none")) != "exit":
+	if str(leaving.get("kind", "none")) not in ["exit", "elevator"]:
 		# Without a stage to play it in, the next one is built at once.
 		_rebuild_reality_floor()
 		_refresh_play_surfaces()
@@ -1840,15 +2122,16 @@ func _leave_by_exit(exit_object: String) -> bool:
 	return true
 
 
-## The player walked into the passage's light: the state moves on to the next level and the adapter walks the player
-## through before it follows.
+## The player walked into the passage's light, or into the dream's elevator: the state moves on to the next level. The
+## adapter walks the player through the light before it follows. In the elevator the demo's screen goes black; in the full
+## version it rides on.
 func _on_passage_door_entered(_payload: Dictionary) -> void:
 	if game == null or not game.cross_passage():
 		return
 	_ensure_reality_scene_adapter()
-	_reality_scene_adapter.apply_interaction({"action": "enter_passage"})
+	var crossing: Dictionary = _reality_scene_adapter.apply_interaction({"action": "enter_passage"})
 	_transition_was_playing = true
-	_door_light = true
+	_door_light = str(crossing.get("kind", "")) == "door"
 	_update_visibility()
 	_refresh_reality_hud()
 
@@ -1861,12 +2144,45 @@ func _jump_to_basement_round(round_number: int) -> void:
 	game.jump_to_basement_round(round_number)
 	if ChapterOneProgressScript.round_of(game.chapter_one_progress) != round_number:
 		return
+	_show_where_it_jumped()
+
+
+func _jump_to_last_lift() -> void:
+	if not _dialog_debug_enabled or game == null or not _session_is_in_run():
+		return
+	_exit_reality_interaction(false)
+	game.jump_to_dream()
+	# In the demo the dream ends it, as ever.
+	game.play_levels(game.level_order)
+	_show_where_it_jumped()
+	_reality_scene_adapter.wait_for_last_lift()
+
+
+func _show_where_it_jumped() -> void:
 	game.set_view_state("npc_up")
 	if session_mode() in ["prologue", "ending"]:
 		_finish_opening_narration()
 	_rebuild_reality_floor()
 	_render()
 	_sync_audio_state(true)
+
+
+## Development seam (`--full-version --last-lift`): a run of its own begins in the dream, where the elevator to floor two is about to come.
+func start_before_last_lift() -> void:
+	_start_late(func() -> void: game.jump_to_dream())
+	_reality_scene_adapter.wait_for_last_lift()
+
+
+## Development seam (`--full-version --floor-two`): a run of its own begins in the elevator to floor two.
+func start_on_floor_two() -> void:
+	_start_late(func() -> void: game.jump_to_floor_two())
+
+
+func _start_late(jumps: Callable) -> void:
+	_save_path = FLOOR_TWO_TRY_PATH
+	new_game()
+	jumps.call()
+	_show_where_it_jumped()
 
 
 ## Development and test seam: leaves chapter one for the tower street with the phone up, as a run used to begin.
@@ -1879,21 +2195,24 @@ func _skip_chapter_one() -> void:
 	_sync_audio_state(true)
 
 
-## Opening the white door: the state moves on to the basement and the adapter plays the door before it rebuilds.
-func _open_reality_door() -> bool:
-	if not game.open_opening_door():
-		return false
+## The player stepped into the elevator behind the opening's white door: the state moves on to the basement and the
+## adapter rides the player there, with no cut: the doors open on the basement and they walk out themselves. Where the hidden floor can be reached, the ride shows its button.
+func _on_opening_elevator_boarded(_payload: Dictionary) -> void:
+	if game == null or not game.open_opening_door():
+		return
 	_ensure_reality_scene_adapter()
-	_reality_scene_adapter.apply_interaction({"action": "open_door"})
+	_reality_scene_adapter.apply_interaction({
+		"action": "ride_elevator",
+		"reveals_hidden_floor": game.hidden_floor_reachable() or _debug_hidden_floor,
+	})
 	_transition_was_playing = true
 	_door_light = false
 	_update_visibility()
 	_refresh_reality_hud()
-	return true
 
 
-## Darkens the screen as the door finishes opening, or whitens it in the passage, then lifts it once the next stage is
-## built or the end screen shows.
+## Darkens the screen as an exit ends, or whitens it in the passage, then lifts it once the next stage is built or the
+## end screen shows.
 func _update_door_fade(delta: float) -> void:
 	if _ui_root == null or not is_instance_valid(_ui_root):
 		return
@@ -1901,13 +2220,18 @@ func _update_door_fade(delta: float) -> void:
 	var opening := _reality_transition_playing()
 	if opening:
 		var outcome: Dictionary = _reality_scene_adapter.interaction_outcome()
-		# An exit darkens over the second half of its push; the white door only as its walk ends.
-		var from := 0.45 if str(outcome.get("kind", "")) == "exit" else 0.7
-		target = smoothstep(from, 1.0, float(outcome.get("progress", 0.0)))
+		# An exit darkens over the second half of its push; the passage whitens only as it ends.
+		var kind := str(outcome.get("kind", ""))
+		if TRANSITION_FADE_FROM.has(kind):
+			target = smoothstep(float(TRANSITION_FADE_FROM[kind]), 1.0, float(outcome.get("progress", 0.0)))
 	if _transition_was_playing and not opening:
-		# The next stage is built: the phone, the prompt and the next stage's surfaces and sound come back.
+		# The next stage is built: the phone, the prompt and the next stage's surfaces and sound come back. On floor two none
+		# of them does, and the first look at it must not wait for them.
 		_transition_was_playing = false
-		_refresh_play_surfaces()
+		if _past_dream():
+			_update_visibility()
+		else:
+			_refresh_play_surfaces()
 		_sync_audio_state(false)
 		_present_ending_if_unlocked()
 	if _door_fade == null or not is_instance_valid(_door_fade):
@@ -1998,17 +2322,6 @@ func _hud_drawer_x(expanded: bool) -> float:
 	return _edge_drawer.panel_x(expanded)
 
 
-func _update_hud_drawer_auto_close(delta: float) -> void:
-	if _edge_drawer != null:
-		_edge_drawer.tick(delta)
-
-
-func _handle_hud_drawer_global_input(event: InputEvent) -> bool:
-	if _edge_drawer == null:
-		return false
-	return _edge_drawer.handle_global_input(event)
-
-
 func _ensure_edge_drawer() -> void:
 	if _edge_drawer != null:
 		return
@@ -2021,21 +2334,6 @@ func _sync_edge_drawer_enabled() -> void:
 	if _edge_drawer != null:
 		# The retired HUD rail is the drawer's only panel, so it never opens either.
 		_edge_drawer.enabled = _world_hotkeys_installed and not HUD_RAIL_RETIRED
-
-
-func _add_hud_metric(parent: VBoxContainer, label_text: String, value_name: String) -> Label:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	parent.add_child(row)
-	var key := _ui_theme_helper.label(label_text, 13, _ui_theme_helper.theme_color("accent"))
-	key.custom_minimum_size.x = 70
-	row.add_child(key)
-	var value := _ui_theme_helper.label("", 17, _ui_theme_helper.theme_color("ink"))
-	value.name = value_name
-	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(value)
-	return value
 
 
 func _build_vhs_overlay() -> void:
@@ -2265,6 +2563,13 @@ func _on_ui_intent(intent_name: String, payload: Dictionary) -> void:
 			_exit_terminal.call_deferred()
 		UiIntentsScript.CHAPTER_ROUND_JUMP_REQUESTED:
 			_jump_to_basement_round(int(payload.get(UiIntentsScript.KEY_INDEX, 0)))
+		UiIntentsScript.DREAM_JUMP_REQUESTED:
+			_jump_to_last_lift()
+		UiIntentsScript.FLOOR_TWO_JUMP_REQUESTED:
+			if _dialog_debug_enabled and _reality_scene_adapter != null:
+				_reality_scene_adapter.start_on_floor_two(str(payload.get(UiIntentsScript.KEY_PLACE, "")))
+		UiIntentsScript.HIDDEN_FLOOR_PREVIEW_TOGGLED:
+			_debug_hidden_floor = bool(payload.get(UiIntentsScript.KEY_ALLOWED, false)) and _dialog_debug_enabled
 
 
 func _ensure_language_selection_panel() -> void:
@@ -2518,11 +2823,6 @@ func _toggle_history_window() -> void:
 	_settings_history_panel.toggle()
 
 
-func _close_history_window() -> void:
-	if _settings_history_panel != null:
-		_settings_history_panel.close()
-
-
 func _model_is_on(property_name: String) -> bool:
 	var model := _value_model(property_name)
 	return model != null and bool(model.read())
@@ -2560,6 +2860,8 @@ func _in_world_view() -> bool:
 		return false
 	if str(_phone_shell_snapshot().get("view_state", "")) != "npc_up":
 		return false
+	if _riding_elevator_freely():
+		return true
 	return not _terminal_is_open() and not _reality_interaction_is_active() and not _reality_transition_playing()
 
 
@@ -2567,11 +2869,16 @@ func _in_world_view() -> bool:
 func _hold_world_for_settings_or_focus() -> void:
 	if _reality_scene_adapter != null:
 		_reality_scene_adapter.set_paused(_model_is_on(PropertyKeysScript.SETTINGS_OPEN) or _focus_lost)
+	if _words != null:
+		_words.set_paused(_model_is_on(PropertyKeysScript.SETTINGS_OPEN) or _focus_lost)
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_focus_lost = what == NOTIFICATION_APPLICATION_FOCUS_OUT
+		# Another app or a screenshot tool needs the pointer; coming back waits for a click on the street.
+		if _focus_lost:
+			_free_captured_pointer()
 		if is_node_ready():
 			_hold_world_for_settings_or_focus()
 
@@ -2598,7 +2905,7 @@ func _on_settings_language_selected(locale_code: String) -> void:
 		_exit_reality_interaction(false)
 	if not _locale.select_language(locale_code):
 		return
-	_locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+	_save_preferences()
 	# 换语言即换字池:清空造句台,避免旧语言的字混进新语言的句子。
 	if game != null:
 		game.free_sentence_clear()
@@ -2612,7 +2919,7 @@ func _on_settings_language_selected(locale_code: String) -> void:
 
 func _on_manual_save_pressed() -> void:
 	var progress_saved := _save_progress()
-	var preferences_saved := _locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+	var preferences_saved := _save_preferences()
 	var save_status := _value_model(PropertyKeysScript.SAVE_STATUS)
 	if save_status != null:
 		save_status.write("已保存当前进度与设置。" if progress_saved and preferences_saved else "保存失败，请检查本地写入权限。")
@@ -2626,9 +2933,9 @@ func _on_return_main_menu_pressed() -> void:
 func _present_vhs(value: bool) -> void:
 	_vhs_enabled = value
 	if _vhs_overlay != null:
-		_vhs_overlay.visible = value
+		_vhs_overlay.visible = value and not _on_security_camera() and not _sight_is_filmed()
 	# Saved at once like the terminal VHS, so the switch survives a crash or a closed window.
-	_locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+	_save_preferences()
 
 
 func _on_camera_access_toggled(value: bool) -> void:
@@ -2649,12 +2956,8 @@ func _show_quit_prompt() -> void:
 func _confirm_quit_game() -> void:
 	if _game_started:
 		_save_progress()
-	_locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+	_save_preferences()
 	get_tree().quit()
-
-
-func _quit_game() -> void:
-	_request_quit_game()
 
 
 func _apply_reality_layout() -> void:
@@ -2781,10 +3084,8 @@ func _render_world_prompt() -> void:
 				]
 			"actor":
 				_world_prompt.text = "F  交谈 · %s" % str(nearby.get("actor_label", "对方"))
-			"door":
-				# Chapter one's prompts use the old version's wording (planner, 2026-11-16).
-				_world_prompt.text = "F  打开门"
 			"terminal":
+				# Chapter one's prompts use the old version's wording (planner, 2026-11-16).
 				_world_prompt.text = "F  使用终端"
 			"phone":
 				_world_prompt.text = "F  拾取手机"
@@ -2862,7 +3163,7 @@ func _present_intent_result(result: IntentResult) -> void:
 		SettingsIntentHandlerScript.VHS_TOGGLED:
 			_present_vhs(bool(result.value))
 		SettingsIntentHandlerScript.PREFERENCES_CHANGED:
-			_locale.save_preferences(_vhs_enabled, _camera_session.enabled, _camera_session.source)
+			_save_preferences()
 		SettingsIntentHandlerScript.SAVE_REQUESTED:
 			_on_manual_save_pressed()
 		SettingsIntentHandlerScript.MAIN_MENU_REQUESTED:
@@ -3001,8 +3302,7 @@ func _update_visibility() -> void:
 		# It was the status line under the full-screen phone; with the phone docked over the live room the old
 		# version kept it hidden, so no line floats over the world.
 		_desk_log.visible = false
-	if _vhs_overlay != null:
-		_vhs_overlay.visible = _vhs_enabled and show_play
+	_sync_own_picture()
 	if _apple_hud_panel != null:
 		# The left HUD rail is retired (old version hid it once settings moved to Esc / F10): it and its reveal
 		# strip stay hidden in play. The class is kept.
@@ -3038,10 +3338,6 @@ func _update_reality_hud_visibility() -> void:
 		_reality_conversation_panel.set_shown(interaction_visible)
 	if _crt_terminal_panel != null:
 		_crt_terminal_panel.set_shown(terminal_open)
-
-
-func _app_window_is_open(app_id: String) -> bool:
-	return game != null and game.is_app_window_open(app_id)
 
 
 func _phone_view_is_down() -> bool:
@@ -3090,12 +3386,16 @@ func _animate_world(delta: float) -> void:
 			_camera.rotation_degrees = _camera.rotation_degrees.lerp(Vector3(-18.0, 0.0, 0.0), minf(1.0, delta * 3.0))
 		_animate_vhs(delta)
 		return
+	if _sight_is_filmed():
+		# Floor two moves the camera itself, and has the look from the adapter.
+		return
 	var camera_target_pos := Vector3(0.0, 1.45, 2.2)
 	var camera_target_rot := Vector3(-54.0, 0.0, 0.0)
 	var look_pose: Dictionary = _reality_scene_adapter.pose() if _reality_scene_adapter != null else {}
 	# The view stays at the player's eyes with the phone up too: the phone is docked over the live room.
 	if bool(look_pose.get("has_player", false)):
-		camera_target_pos = (look_pose.get("player_position", Vector3.ZERO) as Vector3) + Vector3(0.0, RealitySceneAdapter.EYE_HEIGHT, 0.0)
+		var feet: Vector3 = look_pose.get("player_position", Vector3.ZERO)
+		camera_target_pos = _eye_place(feet)
 		# Inside the CRT's screen the view pushes in to its glass.
 		if look_pose.has("view_position"):
 			camera_target_pos = look_pose["view_position"]
@@ -3103,12 +3403,23 @@ func _animate_world(delta: float) -> void:
 	var camera_lerp := minf(1.0, delta * (7.0 if str(_phone_shell_snapshot().get("view_state", "")) == "npc_up" else 5.0))
 	_camera.position = _camera.position.lerp(camera_target_pos, camera_lerp)
 	var current_rotation := _camera.rotation_degrees
-	current_rotation.x = lerpf(current_rotation.x, camera_target_rot.x, camera_lerp)
-	current_rotation.y = rad_to_deg(lerp_angle(deg_to_rad(current_rotation.y), deg_to_rad(camera_target_rot.y), camera_lerp))
-	current_rotation.z = lerpf(current_rotation.z, 0.0, camera_lerp)
-	_camera.rotation_degrees = current_rotation
+	current_rotation.x = lerpf(current_rotation.x - _walk_turn.x - _shake_turn.x, camera_target_rot.x, camera_lerp)
+	current_rotation.y = rad_to_deg(lerp_angle(deg_to_rad(current_rotation.y - _walk_swing - _shake_turn.y), deg_to_rad(camera_target_rot.y), camera_lerp))
+	current_rotation.z = lerpf(current_rotation.z - _walk_turn.y - _shake_turn.z, _words.roll() if _words != null else 0.0, camera_lerp)
+	# The walking shake lies over the view, outside what trails the player, so it neither lags nor builds up.
+	var sway_lerp := 1.0 - exp(-WALK_SWAY_FOLLOW * delta)
+	MotionBlurScript.frame_seconds = delta
+	_walk_turn = _walk_turn.lerp(look_pose.get("sway_turn", Vector2.ZERO), sway_lerp)
+	_walk_swing = lerpf(_walk_swing, float(look_pose.get("sway_swing", 0.0)), sway_lerp)
+	_walk_offset = _walk_offset.lerp(look_pose.get("sway_offset", Vector2.ZERO), sway_lerp)
+	# The dream's own shaking lies over that as it is.
+	_shake_turn = look_pose.get("shake_turn", Vector3.ZERO)
+	var offset: Vector2 = _walk_offset + (look_pose.get("shake_offset", Vector2.ZERO) as Vector2)
+	_camera.h_offset = offset.x
+	_camera.v_offset = offset.y
+	_camera.rotation_degrees = current_rotation + Vector3(_walk_turn.x, _walk_swing, _walk_turn.y) + _shake_turn
 	# Round one's CRT focus cinematic narrows the view and, while the room is isolated, sees only the CRT's layer.
-	_camera.fov = float(look_pose.get("fov", 58.0))
+	_camera.fov = _words.lens(float(look_pose.get("fov", 58.0))) if _words != null else float(look_pose.get("fov", 58.0))
 	_camera.cull_mask = int(look_pose.get("cull_mask", CAMERA_CULL_ALL))
 	if str(_phone_shell_snapshot().get("view_state", "")) == "npc_up" and bool(look_pose.get("has_player", false)):
 		_reality_scene_adapter.update_authored_events(delta, -_camera.global_basis.z)
@@ -3117,6 +3428,10 @@ func _animate_world(delta: float) -> void:
 
 func _animate_vhs(_delta: float) -> void:
 	if _vhs_overlay == null or not _vhs_enabled:
+		return
+	if _in_dream():
+		# The dream is nobody's pollution: the tape runs as it does on a clean run.
+		_vhs_overlay.configure(VhsOverlayScript.DEFAULT_INTENSITY, 0.0)
 		return
 	var snapshot := _pollution_stage_snapshot()
 	_vhs_overlay.configure(
@@ -3136,12 +3451,6 @@ func _viewport_size() -> Vector2:
 
 func _load_runtime_texture(path: String) -> Texture2D:
 	return _textures.load_texture(path)
-
-
-
-
-func _is_pickable_social_character(character: String) -> bool:
-	return not character.is_empty() and not " \t\r\n，。！？；：、,.!?;:（）()【】[]《》<>“”\"'—-…".contains(character)
 
 
 func _close_app_window(app_id: String) -> void:
@@ -3211,11 +3520,6 @@ func _move_window_for_test(window_id: String, delta: Vector2) -> bool:
 func _window_position_for_test(window_id: String) -> Vector2:
 	_ensure_window_manager()
 	return _window_manager.get_window_position(window_id)
-
-
-func _make_draggable_window(window: Control, window_id: String, handle: Control) -> void:
-	_ensure_window_manager()
-	_window_manager.register(window, window_id, handle)
 
 
 func _find_control_by_name(node: Node, node_name: String) -> Control:
